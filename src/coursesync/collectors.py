@@ -8,7 +8,7 @@ import re
 from datetime import datetime
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, parse_qs, urlencode
-from .common import Rejected, text, encoded, sha, BLOCKED_DRIVE_FOLDERS, HOLD_BATCH, SUBMISSION_FOLDER, GROUP_WORK_FILE, GROUP_WORK_FILES
+from .common import Rejected, text, encoded, sha, blocked_rules, HOLD_BATCH, SUBMISSION_FOLDER, GROUP_WORK_FILE, GROUP_WORK_FILES
 from .transport import Transport, GOOGLE_HOSTS, allowed_url, SCHOOL_HOSTS
 
 VERSION = "coursesync-dom-public-1"
@@ -149,10 +149,10 @@ def public_drive_listing(raw, folder, parent, observed):
     return batch(folder,parent,observed,entries,terminal),downloads
 
 
-def blocked_root_folders(entries, excluded, gaps):
-    """Add blocked root folders (BLOCKED_DRIVE_FOLDERS) to `excluded`. Returns True when the scan must stop."""
+def blocked_root_folders(entries, excluded, gaps, rules):
+    """Add the blocked root folders (`rules`, from blocked_rules) to `excluded`. Returns True when the scan must stop."""
     stop=False
-    for name,required in BLOCKED_DRIVE_FOLDERS.items():
+    for name,required in rules.items():
         matches=[e["remote_id"] for e in entries if e["kind"]=="folder" and e["name"]==name]
         if len(matches)>1 or (required and len(matches)!=1):
             gaps.append({"code":"excluded_subtree_ambiguous","reference":name});stop=True
@@ -176,7 +176,7 @@ def hold_new(entries, folder, at_root, known, trusted, excluded, held, gaps):
 def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=()):
     """Guarded caller supplies clock and immutable raw capture sink. Never enters deliveries."""
     transport=transport or Transport(GOOGLE_HOSTS)
-    root=settings["folder_id"];pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[]
+    root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[]
     excluded=set(excluded_ids);held=set();trusted=set(trusted_ids)
     while pending and len(batches)<limit:
         if deadline and datetime.fromisoformat(clock().replace('Z','+00:00'))>=deadline:break
@@ -191,7 +191,7 @@ def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,dea
             gaps.append({"code":error.code,"reference":folder});continue
         batches.append(b);downloads.update(links)
         if folder==root:
-            ambiguous=blocked_root_folders(b["entries"],excluded,gaps)
+            ambiguous=blocked_root_folders(b["entries"],excluded,gaps,rules)
             if ambiguous:break
         if known_ids is not None:hold_new(b["entries"],folder,folder==root,known_ids,trusted,excluded,held,gaps)
         for e in b["entries"]:
@@ -207,7 +207,7 @@ def make_manifest(collection, check, attempt):
 
 def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=()):
     """API pagination with exact source fields; caller owns guard and API key."""
-    root=settings["folder_id"];pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[];excluded=set(excluded_ids);held=set();trusted=set(trusted_ids)
+    root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[];excluded=set(excluded_ids);held=set();trusted=set(trusted_ids)
     while pending and len(batches)<limit:
         if deadline and datetime.fromisoformat(clock().replace('Z','+00:00'))>=deadline:break
         folder,parent=pending.pop(0)
@@ -245,8 +245,8 @@ def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,exc
             cursor=next_cursor
         if folder==root:
             if not closed:
-                gaps.append({"code":"excluded_subtree_ambiguous","reference":"02_Deliveries"});break
-            if blocked_root_folders(folder_entries,excluded,gaps):break
+                gaps.append({"code":"excluded_subtree_ambiguous","reference":next(iter(rules),root)});break
+            if blocked_root_folders(folder_entries,excluded,gaps,rules):break
         if known_ids is not None and closed:hold_new(folder_entries,folder,folder==root,known_ids,trusted,excluded,held,gaps)
         for e in folder_entries:
             if e["kind"]=="folder" and e["remote_id"] not in excluded and e["remote_id"] not in held:pending.append((e["remote_id"],folder))

@@ -184,14 +184,26 @@ def build(courses):
 
 
 DEFAULT = build(DEFAULT_COURSES)
-_cache = {}
+_cache = {}    # (database, revision) -> registered config
+_tables = {}   # id(config) -> its course table
 
 
 def of(db):
     """The table of the configuration registered in this ledger; DEFAULT when none is registered yet."""
+    cfg = registered(db)
+    if cfg is None:
+        return DEFAULT
+    key = id(cfg)
+    if key not in _tables:
+        _tables[key] = build(cfg.get("courses"))
+    return _tables[key]
+
+
+def registered(db):
+    """The configuration registered in this ledger (the accepted snapshot), or None before the first run."""
     revisions = [r[0] for r in db.execute("SELECT DISTINCT configuration_revision FROM sources")]
     if not revisions:
-        return DEFAULT
+        return None
     if len(revisions) > 1:
         raise Rejected("course_table_unclear", "the sources were registered from different configurations")
     database = Path(db.execute("PRAGMA database_list").fetchone()[2])
@@ -204,5 +216,5 @@ def of(db):
             raise Rejected("course_table_missing", f"data/config/{revisions[0]}.json")
         if sha(raw) != revisions[0]:
             raise Rejected("course_table_missing", "the configuration snapshot does not match its checksum")
-        _cache[key] = build(json.loads(raw.decode("utf-8")).get("courses"))
+        _cache[key] = json.loads(raw.decode("utf-8"))
     return _cache[key]

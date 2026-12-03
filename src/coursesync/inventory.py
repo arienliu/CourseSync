@@ -1,8 +1,8 @@
 """M2 source identity, bounded manifest admission and evidence-scoped verification."""
 import json
 from datetime import timedelta
-from .common import Rejected, encoded, parse, sha, uid, text, integer, timestamp, BLOCKED_DRIVE_FOLDERS
-from .folders import current_decisions
+from .common import Rejected, encoded, parse, sha, uid, text, integer, timestamp
+from .folders import blocked_folders, builtin_blocked_ids, current_decisions
 
 COLLECTION_FIELDS = {
     "begin_check":{"source_id","scope_mode"},
@@ -317,7 +317,7 @@ class CollectionMixin:
         self.db.execute("UPDATE check_gaps SET resolved=1 WHERE check_id=? AND code IN('unlinked_container','excluded_subtree_ambiguous','shortcut_scope_unverified')",(check_id,))
         if source["kind"]=="google_drive_folder":
             root_entries=[e for e in entries if e["parent_remote_id"]==roots[0]]
-            for name,must_exist in BLOCKED_DRIVE_FOLDERS.items():
+            for name,must_exist in blocked_folders(self.db,source["source_id"]).items():
                 candidates={e["remote_resource_id"] for e in root_entries if e["display_name"]==name and e["kind"]=="folder"}
                 known={x[0] for x in self.db.execute("SELECT remote_folder_id FROM scope_resolutions WHERE source_id=? AND relative_path=?",(source["source_id"],name))}
                 if len(candidates)==1:
@@ -327,6 +327,9 @@ class CollectionMixin:
                 elif not known and must_exist:self.gap(check_id,"excluded_subtree_ambiguous",name)
                 if len(candidates)>1:self.gap(check_id,"excluded_subtree_ambiguous",name)
                 excluded|=known
+            # Every folder ID once resolved as blocked stays excluded, even if its name was later dropped from the setting:
+            # the collector skips it by ID (drive_runtime.folder_context), so it must not count as a missing listing here.
+            excluded|=builtin_blocked_ids(self.db,source["source_id"])
             excluded|={f for f,d in current_decisions(self.db,source["source_id"]).items() if d["decision"]=="block"}
             # Guards a listing when it is accepted. Older listings, made before a folder was blocked (e.g. Studio C until
             # 2026-10-20), are history: re-checking them after a download must not reject them retroactively.

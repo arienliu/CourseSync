@@ -6,8 +6,8 @@ table first and deletes files after, so an interrupted purge is finished by runn
 Files are never opened or read; only their size and checksum are used.
 """
 import hashlib
-from .common import Paths, Rejected, uid, now, encoded, BLOCKED_DRIVE_FOLDERS
-from .folders import current_decisions
+from .common import Paths, Rejected, uid, now, encoded
+from .folders import blocked_folders, builtin_blocked_ids, current_decisions
 from .guard import Mutex
 from .ledger import Ledger
 from .library import links_to, writable
@@ -35,7 +35,7 @@ def plan_purge(ledger, paths, source_id, folder_id):
         raise Rejected("unknown_drive_folder", folder_id)
     # Blocked = a built-in block, or the newest `drive-folders` decision for this folder is "block" (D64).
     decision = current_decisions(ledger.db, source_id).get(folder_id)
-    if top[0]["display_name"] not in BLOCKED_DRIVE_FOLDERS and not (decision and decision["decision"] == "block"):
+    if top[0]["display_name"] not in blocked_folders(ledger.db, source_id) and folder_id not in builtin_blocked_ids(ledger.db, source_id) and not (decision and decision["decision"] == "block"):
         raise Rejected("folder_not_blocked", top[0]["display_name"])
     folders = {folder_id}
     while True:

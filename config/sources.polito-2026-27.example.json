@@ -153,6 +153,10 @@
       "course_mapping_status": "needs_configuration",
       "observed_sample_cover_label": null,
       "shortcut_policy": "record_deduplicate_and_validate_scope",
+      "blocked_folders": [
+        {"name": "02_Deliveries", "must_exist": true},
+        {"name": "Studio C", "must_exist": false}
+      ],
       "excluded_subtrees": [
         {
           "relative_path": "02_Deliveries",

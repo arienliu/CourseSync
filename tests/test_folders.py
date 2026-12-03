@@ -27,7 +27,7 @@ class CollectorHoldCase(unittest.TestCase):
                 folder = url.split("id=")[1]; seen.append(folder)
                 if folder == "root": return html(folders)
                 return html([], [(f"f{i}", f"lecture{i}.pdf") for i in range(files_in_info)]) if folder == "info" else html([])
-        result, _ = collect_public_drive({"folder_id": "root"}, lambda: "2026-10-20T10:00:00.000Z", lambda f, b: None, Public(),
+        result, _ = collect_public_drive({"folder_id": "root", "blocked_folders": [{"name": "02_Deliveries", "must_exist": True}, {"name": "Studio C", "must_exist": False}]}, lambda: "2026-10-20T10:00:00.000Z", lambda f, b: None, Public(),
                                          known_ids=set(known), trusted_ids=set(trusted))
         return result, seen
 
@@ -58,7 +58,7 @@ class CollectorHoldCase(unittest.TestCase):
                 folder = url.split("id=")[1]; seen.append(folder)
                 if folder == "root": return html([("delivery", "02_Deliveries"), ("info", "01_Information")])
                 return html(info_folders, info_files) if folder == "info" else html([])
-        result, _ = collect_public_drive({"folder_id": "root"}, lambda: "2026-11-18T10:00:00.000Z", lambda f, b: None, Public(),
+        result, _ = collect_public_drive({"folder_id": "root", "blocked_folders": [{"name": "02_Deliveries", "must_exist": True}, {"name": "Studio C", "must_exist": False}]}, lambda: "2026-11-18T10:00:00.000Z", lambda f, b: None, Public(),
                                          known_ids=set(known))
         return result, seen
 

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from coursesync.common import Paths, Rejected, BLOCKED_DRIVE_FOLDERS
+from coursesync.common import Paths, Rejected
 from coursesync.collectors import batch, entry, collect_public_drive
 from coursesync.ledger import Ledger, restore
 from coursesync.migration import migrate
@@ -35,7 +35,7 @@ class PurgeCase(unittest.TestCase):
                    batch("studio", "root", self.c.time, [files[1], files[3], entry("dwg", "DWG", "folder", "studio")], "fixture closed"),
                    batch("dwg", "studio", self.c.time, [files[2]], "fixture closed")]
         # Before the block existed, Studio C was collected like any other folder (what happened on 2026-10-20).
-        with patch.dict(BLOCKED_DRIVE_FOLDERS, {"02_Deliveries": True}, clear=True):
+        with patch("coursesync.inventory.blocked_folders", return_value={"02_Deliveries": True}):
             result = self.c.import_(batches, check=self.c.check(self.c.drive), identity={"folder_id": "root", "evidence": "fixture"})
             self.assertEqual(result["admission_state"], "accepted", result)
             collected = {"collection": result, "downloads": {f["remote_id"]: "https://drive.google.com/uc?id=" + f["remote_id"] for f in files}}
@@ -148,7 +148,7 @@ class ListingFromBeforeTheBlockCase(unittest.TestCase):
         c = self.c
         root = [entry("delivery", "02_Deliveries", "folder", "root"), entry("info", "Information", "folder", "root"), entry("studio", "Studio C", "folder", "root")]
         brief = entry("t1", "brief.pdf", "file", "info")
-        with patch.dict(BLOCKED_DRIVE_FOLDERS, {"02_Deliveries": True}, clear=True):
+        with patch("coursesync.inventory.blocked_folders", return_value={"02_Deliveries": True}):
             old = c.import_([batch("root", None, c.time, root, "end"), batch("info", "root", c.time, [brief], "end"),
                              batch("studio", "root", c.time, [entry("s1", "R1B1_Rossi.pdf", "file", "studio")], "end")],
                             check=c.check(c.drive), identity={"folder_id": "root", "evidence": "fixture"})
@@ -168,7 +168,7 @@ class BlockedFolderCollectorCase(unittest.TestCase):
             def body(self, url):
                 folder = url.split("id=")[1]; seen.append(folder)
                 return html(root_entries) if folder == "root" else html([])
-        result, _ = collect_public_drive({"folder_id": "root"}, lambda: "2026-10-20T10:00:00.000Z", lambda f, b: None, Public())
+        result, _ = collect_public_drive({"folder_id": "root", "blocked_folders": [{"name": "02_Deliveries", "must_exist": True}, {"name": "Studio C", "must_exist": False}]}, lambda: "2026-10-20T10:00:00.000Z", lambda f, b: None, Public())
         return result, seen
 
     def test_studio_c_is_never_opened(self):

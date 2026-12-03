@@ -7,7 +7,8 @@ or more named like group work) has those files listed but not downloaded. Claude
 A single file can also be blocked (e.g. a sheet listing classmates' names): listed, never downloaded.
 Decisions are rows in `folder_decisions`; only the newest row per folder counts.
 """
-from .common import Rejected, now, uid, text, BLOCKED_DRIVE_FOLDERS, HOLD_BATCH
+from .common import Rejected, now, uid, text, blocked_rules, HOLD_BATCH
+from .courses import registered
 
 def current_decisions(db, source_id):
     """folder_id -> newest decision row, as a dict."""
@@ -22,6 +23,14 @@ def known_remote_ids(db, source_id):
     """Every file and folder ID seen in any earlier check of this source."""
     return {r[0] for r in db.execute("""SELECT DISTINCT r.remote_resource_id FROM remote_observations o
         JOIN resources r ON r.resource_id=o.resource_id JOIN source_checks c ON c.check_id=o.check_id WHERE c.source_id=?""", (source_id,))}
+
+
+def blocked_folders(db, source_id):
+    """{name: must_exist} of a Drive source's hand-in folders, from the registered config (M7 step 2)."""
+    matches = [s for s in (registered(db) or {}).get("sources", []) if s.get("source_id") == source_id]
+    if len(matches) != 1:
+        raise Rejected("blocked_folders_missing", source_id)
+    return blocked_rules(matches[0])
 
 
 def builtin_blocked_ids(db, source_id):
@@ -56,7 +65,7 @@ def decide(ledger, source_id, folder_id, decision, decided_by, reason):
         raise Rejected("unknown_drive_folder", folder_id)
     if row["kind"] == "file" and decision != "block":
         raise Rejected("files_can_only_be_blocked")  # a file is collected by default; a decision can only exclude it
-    if decision == "collect" and (folder_id in builtin_blocked_ids(ledger.db, source_id) or row["display_name"] in BLOCKED_DRIVE_FOLDERS):
+    if decision == "collect" and (folder_id in builtin_blocked_ids(ledger.db, source_id) or row["display_name"] in blocked_folders(ledger.db, source_id)):
         raise Rejected("builtin_block_cannot_be_lifted", row["display_name"])
     ledger.db.execute("INSERT INTO folder_decisions VALUES(?,?,?,?,?,?,?,?)",
         (uid("FD"), source_id, folder_id, row["display_name"], decision, decided_by, reason, now()))

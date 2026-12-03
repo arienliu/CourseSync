@@ -262,7 +262,7 @@ class AdapterCase(unittest.TestCase):
                 folder=parse_qs(urlsplit(url).query)['id'][0];seen.append(folder)
                 if folder=='root':return owner.html([('delivery','02_Deliveries'),('safe','Information')])
                 return owner.html([])
-        settings={'folder_id':'root'}
+        settings={'folder_id':'root','blocked_folders':[{'name':'02_Deliveries','must_exist':True},{'name':'Studio C','must_exist':False}]}
         r,_=collect_public_drive(settings,lambda:'fixture',lambda f,b:None,Fake());self.assertEqual(seen,['root','safe']);self.assertEqual(len(r['batches']),2)
 
     def test_api_root_pagination_resolves_exclusion_before_descent(self):
@@ -273,7 +273,7 @@ class AdapterCase(unittest.TestCase):
                 if folder=='root' and not cursor:return {'files':[{'id':'safe','name':'Info','mimeType':'application/vnd.google-apps.folder','parents':['root']}],'nextPageToken':'p2'}
                 if folder=='root':return {'files':[{'id':'delivery','name':'02_Deliveries','mimeType':'application/vnd.google-apps.folder','parents':['root']}]}
                 return {'files':[]}
-        r,_=collect_drive_api({'folder_id':'root'},Fake(),lambda:'fixture',lambda f,b:None)
+        r,_=collect_drive_api({'folder_id':'root','blocked_folders':[{'name':'02_Deliveries','must_exist':True},{'name':'Studio C','must_exist':False}]},Fake(),lambda:'fixture',lambda f,b:None)
         self.assertEqual(seen,[('root',None),('root','p2'),('safe',None)]);self.assertFalse(r['gaps'])
 
     def test_previously_excluded_id_stays_unvisited_after_rename(self):
@@ -283,7 +283,7 @@ class AdapterCase(unittest.TestCase):
                 from urllib.parse import parse_qs,urlsplit
                 folder=parse_qs(urlsplit(url).query)['id'][0];seen.append(folder)
                 return owner.html([('old_delivery','Renamed'),('new_delivery','02_Deliveries'),('safe','Info')]) if folder=='root' else owner.html([])
-        collect_public_drive({'folder_id':'root'},lambda:'fixture',lambda f,b:None,Fake(),excluded_ids={'old_delivery'})
+        collect_public_drive({'folder_id':'root','blocked_folders':[{'name':'02_Deliveries','must_exist':True},{'name':'Studio C','must_exist':False}]},lambda:'fixture',lambda f,b:None,Fake(),excluded_ids={'old_delivery'})
         self.assertEqual(seen,['root','safe'])
 
     def test_public_drive_unknown_layout_is_not_empty_success(self):

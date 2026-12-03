@@ -7,11 +7,6 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 
-# Drive folders (by name, directly under the source root) that hold other students' uploads.
-# They are never opened (PRD R7, decision D18/D19). True = the folder must be found exactly once,
-# otherwise the scan stops: a renamed submission area must never be crawled by accident.
-# Once seen, a folder's ID is remembered (scope_resolutions), so it stays blocked even if renamed.
-BLOCKED_DRIVE_FOLDERS = {"02_Deliveries": True, "Studio C": False}
 # A folder that gains this many new files in one check has them held for a look before downloading (R9).
 HOLD_BATCH = 10
 # Names that look like a place where students hand in work (D64). A new folder with such a name is held
@@ -19,6 +14,33 @@ HOLD_BATCH = 10
 SUBMISSION_FOLDER = re.compile(r"deliver|submission|submit|upload|consegn|mid-?term|group|gruppo|student", re.I)
 GROUP_WORK_FILE = re.compile(r"(?<![a-z])(group|gruppo|grp|team)[\s_-]*\d", re.I)
 GROUP_WORK_FILES = 2
+
+
+def blocked_rules(source):
+    """The Drive folders (by name, directly under the source root) that hold other students' uploads: {name: must_exist}.
+
+    They are never opened (PRD R7, decisions D18/D19). must_exist = the folder must be found exactly once,
+    otherwise the scan stops: a renamed submission area must never be crawled by accident.
+    Once seen, a folder's ID is remembered (scope_resolutions), so it stays blocked even if renamed.
+    Since M7 step 2 they are the Drive source's `blocked_folders` setting:
+    [{"name": "02_Deliveries", "must_exist": true}, ...]. A Drive source without it is refused
+    (blocked_folders_missing), never treated as "nothing blocked"; an explicit [] means nothing is blocked.
+    """
+    rules = source.get("blocked_folders")
+    sid = str(source.get("source_id", ""))
+    if rules is None:
+        raise Rejected("blocked_folders_missing", sid + ': add "blocked_folders": [{"name": "<hand-in folder>", "must_exist": true}] '
+                       "(or [] if the folder has no hand-in area) and accept it with config-update")
+    if not isinstance(rules, list):
+        raise Rejected("blocked_folders_invalid", sid)
+    out = {}
+    for r in rules:
+        if not isinstance(r, dict) or set(r) != {"name", "must_exist"} or not isinstance(r["name"], str) \
+                or not r["name"].strip() or r["name"] != r["name"].strip() or "/" in r["name"] \
+                or type(r["must_exist"]) is not bool or r["name"] in out:
+            raise Rejected("blocked_folders_invalid", f"{sid}: each entry is {{\"name\": <folder name>, \"must_exist\": true|false}}, names once each")
+        out[r["name"]] = r["must_exist"]
+    return out
 
 
 class Rejected(Exception):

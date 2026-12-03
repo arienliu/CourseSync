@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .common import Paths, Rejected, encoded, now, parse, sha
+from .common import Paths, Rejected, encoded, now, parse, sha, blocked_rules
 from .folders import builtin_blocked_ids, current_decisions, known_remote_ids
 from .collectors import ID, collect_public_drive, make_manifest
 from .guard import Session
@@ -33,20 +33,25 @@ def folder_context(root, source_id):
         decisions = current_decisions(db, source_id)
         return {"known": known_remote_ids(db, source_id),
                 "blocked": builtin_blocked_ids(db, source_id) | {f for f, d in decisions.items() if d["decision"] == "block"},
-                "trusted": {f for f, d in decisions.items() if d["decision"] == "collect"}}
+                "trusted": {f for f, d in decisions.items() if d["decision"] == "collect"},
+                "revision": (db.execute("SELECT configuration_revision FROM sources WHERE source_id=?", (source_id,)).fetchone() or [None])[0]}
 
 
-def settings_for(root, configuration_ref, source_id):
-    cfg = parse(Paths(root).input(configuration_ref).read_bytes())
+def settings_for(root, configuration_ref, source_id, revision=None):
+    raw = Paths(root).input(configuration_ref).read_bytes()
+    if revision is not None and sha(raw) != revision:
+        raise Rejected("configuration_changed_during_run")   # the file must be the registered one (its blocked folders)
+    cfg = parse(raw)
     matches = [s for s in cfg["sources"] if s["source_id"] == source_id]
     if len(matches) != 1 or matches[0].get("kind") != "google_drive_folder":
         raise Rejected("drive_source_selection_required")
     if not ID.fullmatch(matches[0].get("folder_id", "")): raise Rejected("invalid_drive_id")
+    blocked_rules(matches[0])   # its hand-in folders must be declared (M7 step 2)
     return matches[0]
 
 
 def collect_drive(session, root, configuration_ref, source_id, deadline, transport=None):
-    settings = settings_for(root, configuration_ref, source_id)
+    settings = settings_for(root, configuration_ref, source_id, folder_context(root, source_id)["revision"])
     check = accepted(session.submit("begin_check", source_id=source_id))
     attempt = accepted(session.submit("start_collection", check_id=check["check_id"], kind="public_drive",
         evidence="Explicit manual anonymous HTTPS Drive enumeration; no browser credentials"))

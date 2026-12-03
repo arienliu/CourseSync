@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from pathlib import Path
-from .common import Paths, Rejected, now, uid, sha, encoded, parse, text, integer
+from .common import Paths, Rejected, now, uid, sha, encoded, parse, text, integer, blocked_rules
 
 SCHEMA_VERSION = 4
 MIGRATIONS = ("002_collection.sql", "003_purges.sql", "004_folder_decisions.sql")
@@ -160,6 +160,8 @@ class Ledger:
         for s in cfg["sources"]:
             if s.get("enabled") is not False:
                 raise Rejected("m1_requires_disabled_configuration")
+            if s.get("kind") == "google_drive_folder":
+                blocked_rules(s)   # hand-in folders declared (M7 step 2)
             for key in ("source_id", "kind", "course_id"):
                 text(s[key])
 
