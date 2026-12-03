@@ -2,6 +2,8 @@
 
 Draft 3 · 2026-10-20 (items 34–38 added 2026-10-28, 40–46 on 2026-11-05) · Written by Claude from our conversation · **Status: waiting for the user's final check**
 
+> **If you are not the author:** this page is the original author's wishes, written as "I". Claude follows it for every user, so read "I" as "the user". The courses and exam types below are the author's (2026/27). If yours differ, or you want something else, tell Claude or edit this page.
+
 This page says, in plain words, what the user wants. Every other doc must agree with it; if they disagree, this page wins. Each sentence is numbered so it can be checked one by one.
 
 ## Why

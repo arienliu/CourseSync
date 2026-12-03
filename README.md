@@ -2,14 +2,16 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A personal tool that keeps track of course material for one PoliTo student. Each run it:
+A tool that keeps track of your PoliTo course material. Each run it:
 
 1. **collects** new and changed announcements and files from six school course pages and one Google Drive folder (never other students' uploads),
 2. **reads** them completely (text and pictures) with Claude,
 3. keeps a **course wiki** — assignments and requirements, exam preparation, lecture topics, news — that you can browse or ask questions about,
 4. writes one short English **report**: `data/reports/LATEST.md`.
 
-> **Shared as an example.** This is one student's personal tool, published so others can read the code and the design. It is **not affiliated with or endorsed by Politecnico di Torino**. It is built around one student's courses and expects you to adapt `config/sources.local.json` and the docs to your own. If you run it, use only your own account, collect only what you may already see, and follow your school's IT and copyright rules. Course material is never part of this repository. License: [MIT](LICENSE).
+> **New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (about 30–45 minutes, no programming needed). A ready course list for the 2026/27 Architecture courses is in `config/sources.polito-2026-27.example.json`.
+>
+> One student made this for their own courses and shares it so classmates can use it too. It is **not affiliated with or endorsed by Politecnico di Torino**. If you run it, use only your own account, collect only what you may already see, and follow your school's IT and copyright rules. Course material is never part of this repository. License: [MIT](LICENSE).
 
 Why: to know what the assignments are and what they require, and to prepare for the final exams. The one-page description of what it should do is [docs/VISION.md](docs/VISION.md).
 
@@ -32,6 +34,7 @@ New to the project (or to programming)? Read in this order:
 
 | # | Document | What you'll learn |
 | --- | --- | --- |
+| 0 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | How to install and set it up for your own courses |
 | 1 | [docs/VISION.md](docs/VISION.md) | What the user wants, in one page — every other doc follows it |
 | 2 | [docs/PRD.md](docs/PRD.md) | The numbered requirements |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built, and why each tool was chosen |
@@ -47,7 +50,7 @@ New to the project (or to programming)? Read in this order:
 
 ## Quick start
 
-All commands run in PowerShell from the project folder `D:\CLAUDE_PROJECTS\CourseSync`.
+The full setup, step by step, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The short version: all commands run in PowerShell from your CourseSync folder.
 
 Install the one third-party package (Playwright, used for the school portal):
 
@@ -87,7 +90,7 @@ Run all automated tests:
 
 `library`, `reports`, `wiki` and `my-work` are **junctions**: Windows shortcut-folders that show the real folders in `data/`. Nothing is copied, so the vault is always up to date and uses no extra space.
 
-Set it up once (safe to run again; it never deletes anything), then in Obsidian choose **Open folder as vault** → `D:\CLAUDE_PROJECTS\CourseSync\data\vault`:
+Set it up once (safe to run again; it never deletes anything), then in Obsidian choose **Open folder as vault** → your `CourseSync\data\vault` folder:
 
 ```powershell
 .\scripts\setup-obsidian-vault.ps1
@@ -141,7 +144,7 @@ CourseSync/
   README.zh-CN.md      the same in Simplified Chinese
   CLAUDE.md            working rules for Claude
   docs/                design documents (English)
-  config/              sources.example.json (template) + sources.local.json (yours, not in Git)
+  config/              sources.polito-2026-27.example.json (course list template) + sources.local.json (yours, not in Git)
   src/coursesync/      the Python program
   scripts/             entry points and test runners
   tests/               automated tests

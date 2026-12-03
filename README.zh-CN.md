@@ -2,14 +2,16 @@
 
 [English](README.md) | 简体中文
 
-一个为都灵理工大学（PoliTo）一名学生追踪课程资料的个人工具。每次运行时，它会：
+一个帮你追踪都灵理工大学（PoliTo）课程资料的工具。每次运行时，它会：
 
 1. **收集**：从六个学校课程页面和一个 Google Drive 文件夹中获取新增和变更的公告与文件（绝不收集其他学生上传的文件）；
 2. **阅读**：用 Claude 完整读完这些文件（包括文字和图片）；
 3. 维护一个**课程 wiki**：作业及其要求、考试准备、课程主题、通知，可以浏览，也可以直接提问；
 4. 生成一份简短的英文**报告**：`data/reports/LATEST.md`。
 
-> **作为示例分享。** 这是一名学生的个人工具，公开出来供他人阅读代码和设计。它与都灵理工大学（Politecnico di Torino）**没有任何关联，也未获其认可**。它是围绕一名学生的课程搭建的，你需要把 `config/sources.local.json` 和文档改成适合自己的内容。如果你要运行它，请只使用你自己的账号，只收集你本来就有权查看的内容，并遵守你所在学校的 IT 和版权规定。本仓库中从不包含任何课程资料。许可证：[MIT](LICENSE)。
+> **第一次使用？从 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) 开始**（大约 30–45 分钟，不需要会编程）。2026/27 学年建筑学课程的现成课程列表在 `config/sources.polito-2026-27.example.json` 中。
+>
+> 这是一名学生为自己的课程做的工具，分享出来让同学们也能用。它与都灵理工大学（Politecnico di Torino）**没有任何关联，也未获其认可**。如果你要运行它，请只使用你自己的账号，只收集你本来就有权查看的内容，并遵守你所在学校的 IT 和版权规定。本仓库中从不包含任何课程资料。许可证：[MIT](LICENSE)。
 
 目的：弄清楚有哪些作业、每项作业有什么要求，并为期末考试做准备。它应该做什么，一页纸的说明见 [docs/VISION.md](docs/VISION.md)。
 
@@ -30,10 +32,11 @@
 
 ## 从哪里开始读
 
-刚接触这个项目（或刚接触编程）？建议按以下顺序阅读（文档为英文）：
+刚接触这个项目（或刚接触编程）？建议按以下顺序阅读（除入门指南外，文档为英文）：
 
 | # | 文档 | 你会了解到 |
 | --- | --- | --- |
+| 0 | [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) | 如何安装，并为你自己的课程完成设置（有中文版） |
 | 1 | [docs/VISION.md](docs/VISION.md) | 用户想要什么，一页纸说明——其他所有文档都以它为准 |
 | 2 | [docs/PRD.md](docs/PRD.md) | 带编号的需求 |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 它是如何构建的，以及为什么选用每个工具 |
@@ -48,7 +51,7 @@
 
 ## 快速开始
 
-所有命令都在 PowerShell 中、于项目文件夹 `D:\CLAUDE_PROJECTS\CourseSync` 下运行（换成你自己的路径）。
+完整的分步安装说明见 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md)。简要版本：所有命令都在 PowerShell 中、于你的 CourseSync 文件夹下运行。
 
 安装唯一的第三方依赖（Playwright，用于访问学校门户网站）：
 
@@ -88,7 +91,7 @@
 
 `library`、`reports`、`wiki` 和 `my-work` 都是**目录联接（junction）**：一种 Windows 的"快捷方式文件夹"，显示的是 `data/` 中的真实文件夹。没有复制任何内容，所以库始终是最新的，也不占用额外空间。
 
-只需设置一次（可以重复运行，它从不删除任何东西），然后在 Obsidian 中选择 **Open folder as vault** → `D:\CLAUDE_PROJECTS\CourseSync\data\vault`：
+只需设置一次（可以重复运行，它从不删除任何东西），然后在 Obsidian 中选择 **Open folder as vault** → 你的 `CourseSync\data\vault` 文件夹：
 
 ```powershell
 .\scripts\setup-obsidian-vault.ps1
@@ -143,7 +146,7 @@ CourseSync/
   README.zh-CN.md      本文件（中文说明）
   CLAUDE.md            Claude 的工作规则
   docs/                设计文档（英文）
-  config/              sources.example.json（模板）+ sources.local.json（你自己的，不进入 Git）
+  config/              sources.polito-2026-27.example.json（课程列表模板）+ sources.local.json（你自己的，不进入 Git）
   src/coursesync/      Python 程序
   scripts/             入口脚本和测试运行脚本
   tests/               自动化测试

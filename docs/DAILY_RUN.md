@@ -4,7 +4,7 @@ Version 2.1 · 2026-10-21 · How one run works, what can go wrong and how it rec
 
 ## 1. How a run starts
 
-**Now (MVP): by hand.** Open Claude Code in `D:\CLAUDE_PROJECTS\CourseSync` and say **"run CourseSync"**. You can watch every step, and problems are easy to catch while it is being built.
+**Now (MVP): by hand.** Open Claude Code in your CourseSync folder and say **"run CourseSync"**. You can watch every step, and problems are easy to catch while it is being built.
 
 **Later (M6): on a schedule.** Once a few manual runs and the unusual-condition tests work (D43), a scheduled task in the Claude desktop app starts the same run every day at **09:00** (Q1, D45), with a saved prompt that says "run CourseSync".
 

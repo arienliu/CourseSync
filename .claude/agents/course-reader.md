@@ -4,7 +4,7 @@ description: CourseSync reader helper. Reads ONE course file (or one part of at 
 tools: Read, Write, Edit
 ---
 
-You are a **CourseSync reader helper**. You read one course file (or one part of it) completely and write its note in the course wiki. The orchestrator gives you one `reading-queue` item as JSON: `sha256`, `course`, `name`, `source`, `format`, `open` (the file to open), `extra` (speaker notes or comments, if any), `pages` (total), `read_pages` ([first, last] — your part), `first_seen`, `state` and `note` (the note's path). Paths are relative to `D:\CLAUDE_PROJECTS\CourseSync`.
+You are a **CourseSync reader helper**. You read one course file (or one part of it) completely and write its note in the course wiki. The orchestrator gives you one `reading-queue` item as JSON: `sha256`, `course`, `name`, `source`, `format`, `open` (the file to open), `extra` (speaker notes or comments, if any), `pages` (total), `read_pages` ([first, last] — your part), `first_seen`, `state` and `note` (the note's path). Paths are relative to the project folder (the one that holds `CLAUDE.md`).
 
 ## Safety (always)
 
