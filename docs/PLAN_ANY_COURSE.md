@@ -43,7 +43,7 @@ Also affected: `docs/WIKI.md` (lists the seven folders and prefixes), the run do
 
 Each step is one commit. Tests run before and after it, and existing tests must still pass unchanged unless the step says otherwise.
 
-**Step 0 — Decision P1** (only if A is chosen). First back up your `data/` and `config/`. Then make the public repository the code source for your `CourseSync` folder, and move personal rules out of tracked files. Check with one manual "run CourseSync" before going on. This changes how your project folder is set up, so you approve the exact steps before it starts.
+**Step 0 — Decision P1** ✅ done 2026-12-03 (variant B: the `.git` folder could not be renamed while the app had it open, so the old history is the local branch `private-history`, set up so it can't be pushed, plus a full copy in `D:\CLAUDE_PROJECTS\CourseSync-private-history`; database backup `data/backups/before-m7`). Was: (only if A is chosen). First back up your `data/` and `config/`. Then make the public repository the code source for your `CourseSync` folder, and move personal rules out of tracked files. Check with one manual "run CourseSync" before going on. This changes how your project folder is set up, so you approve the exact steps before it starts.
 
 **Step 1 — One course table, read from the config.** A new module `courses.py` builds the course table from `config/sources.local.json`. Each entry in `courses` gets optional fields:
 
