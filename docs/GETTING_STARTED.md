@@ -71,8 +71,9 @@ Open `config\sources.local.json` in a text editor (Notepad or VS Code) and go th
 **b) Fill in each course page's number.** Every `polito_…` source has `REPLACE_WITH_ID` twice: in `course_entry_url` and in `teaching_assignment_id`. Put the course page's number there:
 
 1. Sign in to the Teaching Portal (`didattica.polito.it`) in your normal browser and open the course's page.
-2. Look at the page address. The number after `incarico=` is the one you need (for example `incarico=123456`).
-3. Students in the same course **section** share this number, so a classmate in your section can also tell you theirs.
+2. The number is not in the page address. It's hidden in the dropdown under the course title, **"Links to course pages from other academic years"**, which shows `2026/27 – <course name> (<code>)`. Right-click that dropdown and choose **Inspect**.
+3. A panel with the page's code opens, with the dropdown's line highlighted. Click the small ▶ in front of it to open it, and find the `<option … selected …>` line for 2026/27. Its `value` contains `to_inc=` followed by a number, for example `to_inc=123456`. That number is the one you need. Close the panel with **F12**. Looking changes nothing on the page.
+4. Students in the same course **section** share this number, so a classmate in your section who has already done this can just tell you theirs.
 
 Check each number carefully. The program refuses a page that doesn't show that course's code and the year 2026/27. Studio C's three parts share one course code, though, so if you swap their numbers it can't tell.
 

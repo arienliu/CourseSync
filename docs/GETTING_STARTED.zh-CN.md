@@ -71,8 +71,9 @@ Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
 **b) 填入每个课程页面的编号。** 每个 `polito_…` 来源里有两处 `REPLACE_WITH_ID`：分别在 `course_entry_url` 和 `teaching_assignment_id` 中。把课程页面的编号填进去：
 
 1. 在你平时用的浏览器里登录教学门户（`didattica.polito.it`），打开这门课的页面。
-2. 看页面地址：`incarico=` 后面的数字就是你需要的编号（例如 `incarico=123456`）。
-3. 同一门课同一个**班（section）**的学生编号相同，所以也可以直接问同班同学要。
+2. 这个编号不在页面地址里，而是藏在课程标题下方的下拉框中：**"Links to course pages from other academic years"**，它显示的是 `2026/27 – <课程名> (<课程代码>)`。在这个下拉框上点右键，选择**检查**（Inspect）。
+3. 会打开一个显示网页代码的面板，下拉框对应的那一行已被高亮。点它前面的小 ▶ 展开，找到 2026/27 那一行 `<option … selected …>`。它的 `value` 里有 `to_inc=` 加一串数字，例如 `to_inc=123456`，这串数字就是你需要的编号。按 **F12** 关闭面板。只是查看不会改变页面上的任何东西。
+4. 同一门课同一个**班（section）**的学生编号相同，所以如果同班同学已经找过，直接问他们要就行。
 
 请仔细核对每个编号。如果页面上显示的不是这门课的课程代码和 2026/27 学年，程序会拒绝它；但 Studio C 的三个部分共用同一个课程代码，所以如果它们的编号填反了，程序是发现不了的。
 
