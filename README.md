@@ -1,5 +1,7 @@
 # CourseSync
 
+English | [简体中文](README.zh-CN.md)
+
 A personal tool that keeps track of course material for one PoliTo student. Each run it:
 
 1. **collects** new and changed announcements and files from six school course pages and one Google Drive folder (never other students' uploads),
@@ -113,7 +115,7 @@ my-work/history/exercise-1/
 - Make the assignment folder yourself and put your files in. Number drafts so the order is clear.
 - Copy what you look up into `references/` yourself (Claude never touches your Downloads folder). Claude can read it when you ask, like the rest of the folder.
 - When you hand it in, put the final file in `submitted/` and tell Claude "History exercise 1 is submitted". Nothing is moved or deleted; the folder is simply finished.
-- Ask Claude things like "help me with UP exercise 2" or "what's left for the Geomatics report?". Claude reads the brief from the wiki and your files here — only when you ask. It never changes your files; it writes only `STATUS.md`.
+- Ask Claude things like "help me with UP exercise 2" or "what's left for the Geomatics report?". Claude reads the brief from the wiki and your files here — only when you ask. It never changes your files; it writes only `STATUS.md` and, when you ask, new files in a new folder under `drafts/`.
 `STATUS.md` looks like this (Claude can make it for you):
 
 ```markdown
@@ -136,6 +138,7 @@ my-work/history/exercise-1/
 ```text
 CourseSync/
   README.md            this file
+  README.zh-CN.md      the same in Simplified Chinese
   CLAUDE.md            working rules for Claude
   docs/                design documents (English)
   config/              sources.example.json (template) + sources.local.json (yours, not in Git)
