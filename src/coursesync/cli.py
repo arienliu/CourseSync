@@ -239,7 +239,7 @@ def main():
         print(encoded(result).decode())
     except Rejected as e:
         shown = {"ok": False, "reason_code": e.code}
-        if e.code == "tool_missing": shown["detail"] = e.detail   # the install command (tools.py); other details stay hidden
+        if e.code in ("tool_missing", "config_has_placeholders"): shown["detail"] = e.detail   # what to do (tools.py, school_setup.py); other details stay hidden
         print(encoded(shown).decode())
         sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError) as e:

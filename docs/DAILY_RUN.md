@@ -10,7 +10,7 @@ Version 2.1 · 2026-10-21 · How one run works, what can go wrong and how it rec
 
 The task is `coursesync-daily-2` ("CourseSync daily run"), created on 2026-11-18 in the user's current Claude account with the same prompt as the first task (D46). Scheduled tasks belong to one account: the first task, `coursesync-daily` (2026-10-23), lives in the user's other account, and no run happened on 2026-11-17 while that account was not in use. If both tasks fire, the second gets `run_already_active` and stops (§5). The app adds a few minutes of delay, so a run starts at about 09:06. It must be saved in **Auto** permission mode: in a lower mode the first command waits for an approval nobody gives (this happened on 2026-10-23 with the old task). Its prompt lives in `%USERPROFILE%\.claude\scheduled-tasks\coursesync-daily-2\SKILL.md`; change it through the app, not by hand.
 
-**When you are at the computer: "run CourseSync, I'm here"** (D49). The same run, except for step 2: Claude first says in chat that a Chrome window is opening, then `school-attended` opens **one visible window**; you sign in to PoliTo there, and the program checks all six school pages in that same window before closing it. Use it when the report says **"School needs you"** — the unattended route cannot get in (the sign-in is stuck, or a browser error such as PoliTo's expired certificate since 2026-10-24). Your sign-in also resumes the school pages that were paused. The 09:00 run never does this: nobody is there to sign in.
+**When you are at the computer: "run CourseSync, I'm here"** (D49). The same run, except for step 2: Claude first says in chat that a Chrome window is opening, then `school-attended` opens **one visible window**; you sign in to PoliTo there, and the program checks every school page in the config in that same window before closing it. Use it when the report says **"School needs you"** — the unattended route cannot get in (the sign-in is stuck, or a browser error such as PoliTo's expired certificate since 2026-10-24). Your sign-in also resumes the school pages that were paused. The 09:00 run never does this: nobody is there to sign in.
 
 What must be true:
 
@@ -109,7 +109,7 @@ From the project folder in PowerShell:
 .\.venv\Scripts\python.exe scripts/coursesync.py school-attended
 ```
 
-`school-attended` (D49): a window opens, you sign in, and all six school pages are checked in that window (downloads up to 100), then it closes.
+`school-attended` (D49): a window opens, you sign in, and every school page in the config is checked in that window (downloads up to 100), then it closes.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py drive-check --source drive_city_territory_sample --download-limit 0

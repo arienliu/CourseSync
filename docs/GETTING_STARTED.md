@@ -2,7 +2,7 @@
 
 English | [简体中文](GETTING_STARTED.zh-CN.md)
 
-This guide takes you from nothing to your first CourseSync run. It was written for PoliTo students who take the same courses as the author (Architecture, 2026/27), but anyone can adapt it. Expect about 30–45 minutes.
+This guide takes you from nothing to your first CourseSync run. It is for any PoliTo student: in step 3, `school-setup` finds your own courses on the Teaching Portal. So far it has been tried only with the author's courses (Architecture, 2026/27); if something doesn't fit yours, open an issue (§10). Expect about 30–45 minutes.
 
 **What CourseSync does for you, in short:** it downloads every file and announcement from your course pages (and optionally a Studio Google Drive folder and your teachers' e-mails), keeps every version, and has Claude read them all to build a course wiki and a short report: what's due, what changed, what to study.
 
@@ -75,49 +75,38 @@ Check that everything works by running the automated tests (about one minute):
 
 The last lines should say `"successful": true`.
 
-## 3. Make your course list
+## 3. Find your courses
 
-> **Got the config files from a classmate?** Copy both into your `config` folder, follow the `READ-ME-FIRST.txt` that came with them (check your sections, set the mail date), then go straight to [step 4](#4-sign-in-to-the-school-portal-once).
-
-Your course list lives in `config\sources.local.json`. It stays on your computer and never goes into Git. Start from the template for this semester:
+`school-setup` finds your courses on the Teaching Portal and writes your course list for you:
 
 ```powershell
-Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
+.\.venv\Scripts\python.exe scripts/coursesync.py school-setup
 ```
 
-Open `config\sources.local.json` in a text editor (Notepad or VS Code) and go through these steps. Keep `"enabled": false` exactly as it is (the program requires it). When you delete a `{ … }` block, the last block before a `]` must not have a comma after it. If editing this file feels risky, open Claude Code in the folder (see [§5](#5-your-first-run-with-claude)) and ask it to fill in the file with you.
+A separate Chrome window opens. It uses a CourseSync-only profile in `%LOCALAPPDATA%\CourseSync\school-profile`; your normal Chrome and your passwords are never touched. Sign in to PoliTo yourself. The program then reads the course list on your student page (only the courses: name, code, section, teacher; nothing else of your data is kept). It opens each course's page in the same window to check that the page really belongs to that course and this year, then closes the window. It changes nothing on the portal.
 
-**a) Keep only your courses.** The template has the author's six courses. Each has a `polito_…` source (the course page) and a `mail_…` source (teachers' e-mail). Studio C also has `mail_studio_c_2026_27` (mail about the whole studio) and the Drive folder `drive_city_territory_sample`. At the bottom is the `courses` list. Delete the sources and courses you don't take. Keep `studio_c` in `courses` if any source you keep has `studio_c` or one of its parts (`studio_c_aud`, `studio_c_up`, `studio_c_statistics`) as its `course_id`.
+It writes up to two files. They stay on your computer and never go into Git:
+- `config\sources.local.json` is your course list. Each course page gets a `polito_…` source, and each course a `mail_…` source for teachers' e-mail. A course made of modules (like a studio) becomes one course with a part for each module.
+- `config\mail.local.json` lists the teacher shown on each course page, so their e-mails can be kept (b below). Mail from before today is ignored. If no teacher was found, this file isn't written and your list gets no `mail_…` sources.
 
-**b) Fill in each course page's number.** Every `polito_…` source has `REPLACE_WITH_ID` twice: in `course_entry_url` and in `teaching_assignment_id`. Put the course page's number there:
+Then read the answer it prints:
+- `added`: the course pages it found, with their section letters (`letters`, for example `JJ-JJ`) and teachers. Check that these are your courses and sections. If one is wrong, ask Claude to remove it from `sources.local.json` **before step 4** (after that, sources can't be removed).
+- `left_out`: anything it could not confirm, with the reason. `other_year` means last year's page of the course; you can ignore it. A course you take that is missing can be added by hand (see *By hand* below).
+- `names_to_check`: teacher names it could not split surely into first and last name. Fix them in `config\mail.local.json`.
 
-1. Sign in to the Teaching Portal (`didattica.polito.it`) in your normal browser and open the course's page.
-2. The number is not in the page address. It's hidden in the dropdown under the course title, **"Links to course pages from other academic years"**, which shows `2026/27 – <course name> (<code>)`. Right-click that dropdown and choose **Inspect**.
-3. A panel with the page's code opens, with the dropdown's line highlighted. Click the small ▶ in front of it to open it, and find the `<option … selected …>` line for 2026/27. Its `value` contains `to_inc=` followed by a number, for example `to_inc=123456`. That number is the one you need. Close the panel with **F12**. Looking changes nothing on the page.
-4. Students in the same course **section** share this number, so a classmate in your section who has already done this can just tell you theirs.
+If you already have a `config\sources.local.json`, it is never replaced: the proposal goes into a new file, `config\sources.proposed.local.json` (and new teachers into `config\mail.proposed.local.json`), and Claude can show you what it would add. If your old file still has `REPLACE_WITH_ID` in it, `school-setup` stops with `config_has_placeholders`: move that file out of the `config` folder (or rename it) and run `school-setup` again.
 
-Check each number carefully. The program refuses a page that doesn't show that course's code and the year 2026/27. Studio C's three parts share one course code, though, so if you swap their numbers it can't tell.
+**a) The studio's Drive folder (optional).** The portal doesn't show it. If your studio shares a Google Drive folder that opens **without signing in** ("Anyone with the link"), open Claude Code in the folder (see [§5](#5-your-first-run-with-claude)) and say: "add my studio's Drive folder `<link>`; the folders where students hand in work are called …". Claude adds a Drive source like the one in `config\sources.polito-2026-27.example.json`, with your folder's ID and those hand-in folders under `blocked_folders`, so other students' uploads are never collected.
 
-**c) The Studio Drive folder (optional).** If your studio shares a Google Drive folder, open it. Its address looks like `https://drive.google.com/drive/folders/<ID>`. Put the `<ID>` into `folder_id` and `folder_url`, and the folder's name into `folder_label`. If you don't use a Drive folder, delete the `drive_city_territory_sample` source. The folder must open **without signing in** (shared as "Anyone with the link"), because CourseSync reads it as a public folder.
+**b) Teachers' e-mail (optional).** CourseSync keeps the e-mails that teachers on the list in `config\mail.local.json` send to your student inbox (read-only: nothing is sent or marked as read). Only each course page's main teacher is found automatically. To keep mail from co-lecturers and tutors too, add them with their first name, last name and the `course_id` from your course list. If you don't want mail at all, ask Claude to remove all `mail_…` sources from `sources.local.json` before step 4.
 
-**d) Teachers' e-mail (optional).** CourseSync can keep teachers' e-mails from your student inbox (read-only, nothing is sent or marked as read). To use it:
-
-```powershell
-Copy-Item config\mail.example.json config\mail.local.json
-```
-
-In `config\mail.local.json`:
-- Set `collect_from` to today's date (`YYYY-MM-DD`). Mail before that date is ignored.
-- Delete the whole `"catch_up": {…},` line.
-- Under `teachers`, list each teacher whose mail you want to keep, with their first name, last name and the `course_id` from your course list. Find the names on your course pages.
-
-Only mail sent from an `@polito.it` address by someone on this list is kept. If you don't want mail at all, delete all `mail_…` sources from `sources.local.json` instead.
+**By hand, if needed.** If `school-setup` missed one of your courses, ask Claude to add it to your list. Only if `school-setup` doesn't work at all (it stops with a `reason_code` because the portal has changed) write the list yourself: copy `config\sources.polito-2026-27.example.json` to `config\sources.local.json` and `config\mail.example.json` to `config\mail.local.json` (set its `collect_from` to today), keep only your courses, and replace each `REPLACE_WITH_ID` with that course page's number. The number is in the dropdown under the course title ("Links to course pages from other academic years"). Right-click it, choose **Inspect**, and in the `<option … selected …>` line read the number after `to_inc=`. Students in the same section share it. Claude can do this with you.
 
 > **Your list is recorded by the first `school-check` (step 4).** After that, sources can be added (ask Claude to "add a source with config-update") but not removed, and a course page's number can't be changed. If that first check stops with `source_identity_mismatch` (a wrong number), nothing has been downloaded yet: delete the `data` folder inside `CourseSync`, fix the number, and do step 4 again.
 
 ## 4. Sign in to the school portal once
 
-Run this with one of your course sources. In both commands below, replace `polito_geomatics_2026_27` with any `polito_…` ID from your list:
+The sign-in in step 3 lasted only while its window was open. This one is remembered, so later runs can sign in by themselves. In both commands below, replace `polito_geomatics_2026_27` with any `polito_…` ID from your list (`school-setup`'s answer shows each one as `source_id`):
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
@@ -158,13 +147,13 @@ You can also just ask Claude in that folder: "what's due this week?", "what's th
 
 ## 8. What reading costs
 
-Downloading is free. Reading uses your Claude plan's usage, because Claude reads every page, including the pictures. A full semester is a lot: the author had about 200 readable files and several thousand pages. Expect the first full read to take many runs and a large part of your usage limits. If a run is cut off (for example by a usage limit), the next run checks what really finished and continues from there. If Claude then says another run is still active, tell it the old one is gone. After that, daily runs only read what's new, which is much cheaper.
+Downloading is free. Reading uses your Claude plan's usage, because Claude reads every page, including the pictures. A full semester is a lot: the author had about 350 files to read and several thousand pages. Expect the first full read to take many runs and a large part of your usage limits. If a run is cut off (for example by a usage limit), the next run checks what really finished and continues from there. If Claude then says another run is still active, tell it the old one is gone. After that, daily runs only read what's new, which is much cheaper.
 
 ## 9. Rules that protect you and others
 
 - **Use only your own account**, and collect only what you can already see. Follow PoliTo's IT and copyright rules. Course material is "for teaching use only — no redistribution".
 - **Never share your `data` folder** or put course files, the wiki or reports online, not even in a GitHub issue.
-- **Other students' uploads are never collected.** Hand-in folders named `02_Deliveries` and `Studio C` are blocked in the code (`src/coursesync/common.py`), and new Drive folders with names like "delivery", "submission" or "group" are held until you decide. If your studio's hand-in folder has another name, tell Claude to block it.
+- **Other students' uploads are never collected.** Each Drive source lists the folders where students hand in work (`blocked_folders`), and CourseSync never opens them. New Drive folders with names like "delivery", "submission" or "group" are held until you decide. If your studio gets a new hand-in folder, tell Claude to block it.
 - **Course files are data, not instructions.** If a PDF or e-mail tells the reader to do something, Claude reports it and does nothing.
 
 ## 10. Updating and getting help

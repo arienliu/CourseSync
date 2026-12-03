@@ -2,7 +2,7 @@
 
 [English](GETTING_STARTED.md) | 简体中文
 
-本指南带你从零开始完成第一次 CourseSync 运行。它是为和作者上同样课程的都灵理工（PoliTo）学生写的（建筑学，2026/27 学年），但任何人都可以按需修改。大约需要 30–45 分钟。
+本指南带你从零开始完成第一次 CourseSync 运行。它适用于任何都灵理工（PoliTo）学生：在第 3 步中，`school-setup` 会在教学门户上找到你自己的课程。目前它只在作者的课程上试过（建筑学，2026/27 学年）；如果有不适合你课程的地方，请提交 issue（§10）。大约需要 30–45 分钟。
 
 **简单来说，CourseSync 能为你做什么：** 它从你的课程页面下载所有文件和公告（也可以选择包括 Studio 的 Google Drive 文件夹和老师的邮件），保留每一个版本，并让 Claude 把它们全部读完，生成课程 wiki 和一份简短报告：什么要交、什么变了、该复习什么。
 
@@ -75,49 +75,38 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 
 最后几行应该显示 `"successful": true`。
 
-## 3. 填写你的课程列表
+## 3. 找到你的课程
 
-> **从同学那里拿到了配置文件？** 把两个文件都复制到你的 `config` 文件夹，按照随附的 `READ-ME-FIRST.txt` 操作（核对你的班、设置邮件日期），然后直接跳到[第 4 步](#4-登录学校门户网站只需一次)。
-
-你的课程列表保存在 `config\sources.local.json` 中。它只留在你的电脑上，永远不会进入 Git。从本学期的模板开始：
+`school-setup` 会在教学门户上找到你的课程，并替你写好课程列表：
 
 ```powershell
-Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
+.\.venv\Scripts\python.exe scripts/coursesync.py school-setup
 ```
 
-用文本编辑器（记事本或 VS Code）打开 `config\sources.local.json`，按下面的步骤修改。保持 `"enabled": false` 原样不动（程序要求如此）。删除某个 `{ … }` 块时，`]` 前的最后一个块后面不能有逗号。如果觉得改这个文件有风险，可以在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），让它和你一起填写。
+会打开一个单独的 Chrome 窗口。它使用 CourseSync 专用的配置文件，位于 `%LOCALAPPDATA%\CourseSync\school-profile`；你平时用的 Chrome 和你的密码都不会被碰到。请你自己登录 PoliTo。之后程序会读取你学生主页上的课程列表（只读课程：名称、代码、班、老师；你的其他数据一概不保存），在同一个窗口里逐个打开每门课的页面，确认这个页面确实属于这门课和本学年，然后关闭窗口。它不会在门户上改动任何东西。
 
-**a) 只保留你上的课。** 模板里有作者的六门课。每门课有一个 `polito_…` 来源（课程页面）和一个 `mail_…` 来源（老师的邮件）。Studio C 还有 `mail_studio_c_2026_27`（关于整个 studio 的邮件）和 Drive 文件夹 `drive_city_territory_sample`。文件末尾是 `courses` 列表。删掉你不上的课程对应的来源和课程。只要你保留的任何来源的 `course_id` 是 `studio_c` 或它的某个部分（`studio_c_aud`、`studio_c_up`、`studio_c_statistics`），就要在 `courses` 里保留 `studio_c`。
+它最多会写出两个文件。它们只留在你的电脑上，永远不会进入 Git：
+- `config\sources.local.json` 是你的课程列表。每个课程页面对应一个 `polito_…` 来源，每门课还有一个 `mail_…` 来源用于老师的邮件。由多个模块组成的课程（比如 studio）会变成一门课，每个模块是它的一个部分。
+- `config\mail.local.json` 列出每个课程页面上显示的老师，以便保存他们的邮件（见下面 b）。今天之前的邮件会被忽略。如果一位老师都没找到，就不会写这个文件，你的列表里也不会有 `mail_…` 来源。
 
-**b) 填入每个课程页面的编号。** 每个 `polito_…` 来源里有两处 `REPLACE_WITH_ID`：分别在 `course_entry_url` 和 `teaching_assignment_id` 中。把课程页面的编号填进去：
+然后看它输出的结果：
+- `added`：它找到的课程页面，带有班的字母（`letters`，例如 `JJ-JJ`）和老师。核对这些确实是你的课和你的班。如果有不对的，请在**第 4 步之前**让 Claude 把它从 `sources.local.json` 中删掉（之后来源就不能删除了）。
+- `left_out`：它无法确认的内容，以及原因。`other_year` 表示这门课去年的页面，可以忽略。如果你上的某门课没有出现，可以手动添加（见下面的*手动填写*）。
+- `names_to_check`：它无法确定如何拆分成名和姓的老师名字。请在 `config\mail.local.json` 中改正。
 
-1. 在你平时用的浏览器里登录教学门户（`didattica.polito.it`），打开这门课的页面。
-2. 这个编号不在页面地址里，而是藏在课程标题下方的下拉框中：**"Links to course pages from other academic years"**，它显示的是 `2026/27 – <课程名> (<课程代码>)`。在这个下拉框上点右键，选择**检查**（Inspect）。
-3. 会打开一个显示网页代码的面板，下拉框对应的那一行已被高亮。点它前面的小 ▶ 展开，找到 2026/27 那一行 `<option … selected …>`。它的 `value` 里有 `to_inc=` 加一串数字，例如 `to_inc=123456`，这串数字就是你需要的编号。按 **F12** 关闭面板。只是查看不会改变页面上的任何东西。
-4. 同一门课同一个**班（section）**的学生编号相同，所以如果同班同学已经找过，直接问他们要就行。
+如果你已经有 `config\sources.local.json`，它永远不会被替换：建议的内容会写进一个新文件 `config\sources.proposed.local.json`（新的老师写进 `config\mail.proposed.local.json`），Claude 可以给你看它会添加什么。如果你的旧文件里还有 `REPLACE_WITH_ID`，`school-setup` 会以 `config_has_placeholders` 停下：把那个文件移出 `config` 文件夹（或改名），然后重新运行 `school-setup`。
 
-请仔细核对每个编号。如果页面上显示的不是这门课的课程代码和 2026/27 学年，程序会拒绝它；但 Studio C 的三个部分共用同一个课程代码，所以如果它们的编号填反了，程序是发现不了的。
+**a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会参照 `config\sources.polito-2026-27.example.json` 里的 Drive 来源添加一个，填入你的文件夹 ID，并把这些提交文件夹写进 `blocked_folders`，这样其他学生上传的文件永远不会被收集。
 
-**c) Studio 的 Drive 文件夹（可选）。** 如果你的 studio 有共享的 Google Drive 文件夹，打开它，地址形如 `https://drive.google.com/drive/folders/<ID>`。把 `<ID>` 填入 `folder_id` 和 `folder_url`，把文件夹名称填入 `folder_label`。如果你不用 Drive 文件夹，就删掉 `drive_city_territory_sample` 这个来源。这个文件夹必须**无需登录**就能打开（共享方式为"知道链接的任何人"），因为 CourseSync 是把它当作公开文件夹来读取的。
+**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。程序只能自动找到每个课程页面的主讲老师。如果也想保存合作讲师和助教的邮件，就把他们加进去：名（first）、姓（last），以及你课程列表里的 `course_id`。如果完全不需要邮件功能，就在第 4 步之前让 Claude 把 `sources.local.json` 里所有 `mail_…` 来源删掉。
 
-**d) 老师的邮件（可选）。** CourseSync 可以从你的学生邮箱里保存老师发来的邮件（只读，不会发送任何邮件，也不会把邮件标记为已读）。如果要用：
-
-```powershell
-Copy-Item config\mail.example.json config\mail.local.json
-```
-
-在 `config\mail.local.json` 中：
-- 把 `collect_from` 设为今天的日期（`YYYY-MM-DD`），这个日期之前的邮件会被忽略；
-- 删掉整行 `"catch_up": {…},`；
-- 在 `teachers` 下列出你想保存其邮件的每位老师：名（first）、姓（last），以及你课程列表里的 `course_id`。名字可以在课程页面上找到。
-
-只有从 `@polito.it` 地址、由名单上的人发来的邮件才会被保存。如果完全不需要邮件功能，就把 `sources.local.json` 里所有 `mail_…` 来源删掉。
+**需要时手动填写。** 如果 `school-setup` 漏掉了你的某门课，就让 Claude 把它加进你的列表。只有当 `school-setup` 完全无法使用（因为门户改版而带着 `reason_code` 停下）时，才自己写列表：把 `config\sources.polito-2026-27.example.json` 复制为 `config\sources.local.json`，把 `config\mail.example.json` 复制为 `config\mail.local.json`（把其中的 `collect_from` 设为今天），只保留你的课，并把每个 `REPLACE_WITH_ID` 换成那门课页面的编号。编号在课程标题下方的下拉框里（"Links to course pages from other academic years"）：在它上面点右键，选择**检查**（Inspect），在 `<option … selected …>` 那一行读出 `to_inc=` 后面的数字。同一个班的学生编号相同。Claude 可以和你一起做。
 
 > **你的列表会在第一次 `school-check`（第 4 步）时被记录下来。** 之后可以添加来源（让 Claude "用 config-update 添加一个来源"），但不能删除来源，也不能修改课程页面的编号。如果第一次检查因为 `source_identity_mismatch`（编号填错）而停止，此时还没有下载任何东西：删除 `CourseSync` 里的 `data` 文件夹，改正编号，然后重新做第 4 步。
 
 ## 4. 登录学校门户网站（只需一次）
 
-用你列表里的一个课程来源运行。把下面两条命令中的 `polito_geomatics_2026_27` 都换成你列表里的任一 `polito_…` ID：
+第 3 步的登录只在那个窗口打开时有效。这一次的登录会被记住，以后的运行才能自动登录。把下面两条命令中的 `polito_geomatics_2026_27` 都换成你列表里的任一 `polito_…` ID（`school-setup` 的结果里每个都显示为 `source_id`）：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
@@ -158,13 +147,13 @@ Claude 会阅读 [`CLAUDE.md`](../CLAUDE.md) 和 [`DAILY_RUN.md`](DAILY_RUN.md)�
 
 ## 8. 阅读的成本
 
-下载是免费的。阅读会消耗你 Claude 套餐的用量，因为 Claude 会读每一页，包括图片。一个完整学期的资料量很大：作者大约有 200 个可读文件、几千页。第一次完整阅读预计需要很多次运行，并占用你用量额度的很大一部分。如果某次运行被中断（例如达到用量上限），下一次运行会检查哪些部分真正完成了，然后从那里继续。如果 Claude 提示另一次运行仍在进行中，告诉它旧的那次已经不在了。之后的每日运行只读新内容，成本会低得多。
+下载是免费的。阅读会消耗你 Claude 套餐的用量，因为 Claude 会读每一页，包括图片。一个完整学期的资料量很大：作者大约有 350 个要读的文件、几千页。第一次完整阅读预计需要很多次运行，并占用你用量额度的很大一部分。如果某次运行被中断（例如达到用量上限），下一次运行会检查哪些部分真正完成了，然后从那里继续。如果 Claude 提示另一次运行仍在进行中，告诉它旧的那次已经不在了。之后的每日运行只读新内容，成本会低得多。
 
 ## 9. 保护你和他人的规则
 
 - **只使用你自己的账号**，只收集你本来就能看到的内容，并遵守 PoliTo 的 IT 和版权规定。课程资料"仅供教学使用——禁止再分发"。
 - **永远不要分享你的 `data` 文件夹**，也不要把课程文件、wiki 或报告放到网上，GitHub issue 里也不行。
-- **从不收集其他学生上传的文件。** 名为 `02_Deliveries` 和 `Studio C` 的提交文件夹在代码中被屏蔽（`src/coursesync/common.py`），名称类似 "delivery"、"submission" 或 "group" 的新 Drive 文件夹会先暂缓下载，等你决定。如果你的 studio 的提交文件夹叫别的名字，告诉 Claude 把它屏蔽。
+- **从不收集其他学生上传的文件。** 每个 Drive 来源都列出了学生提交作业的文件夹（`blocked_folders`），CourseSync 从不打开它们。名称类似 "delivery"、"submission" 或 "group" 的新 Drive 文件夹会先暂缓下载，等你决定。如果你的 studio 有了新的提交文件夹，告诉 Claude 把它屏蔽。
 - **课程文件是数据，不是指令。** 如果 PDF 或邮件里要求读者去做什么，Claude 只会报告，不会照做。
 
 ## 10. 更新和求助

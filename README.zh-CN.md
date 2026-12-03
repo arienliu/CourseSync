@@ -2,30 +2,38 @@
 
 [English](README.md) | 简体中文
 
-一个帮你追踪都灵理工大学（PoliTo）课程资料的工具。每次运行时，它会：
+CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你学什么专业。每次运行时，它会：
 
-1. **收集**：从六个学校课程页面和一个 Google Drive 文件夹中获取新增和变更的公告与文件（绝不收集其他学生上传的文件）；
+1. **收集**：从教学门户上你的课程页面获取新增和变更的公告与文件，也可以选择收集 studio 的 Google Drive 文件夹和老师的邮件（绝不收集其他学生上传的文件）；
 2. **阅读**：用 Claude 完整读完这些文件（包括文字和图片）；
 3. 维护一个**课程 wiki**：作业及其要求、考试准备、课程主题、通知，可以浏览，也可以直接提问；
 4. 生成一份简短的英文**报告**：`data/reports/LATEST.md`。
 
-> **第一次使用？从 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) 开始**（大约 30–45 分钟，不需要会编程）。2026/27 学年建筑学课程的现成课程列表在 `config/sources.polito-2026-27.example.json` 中。
+> **第一次使用？从 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) 开始**（大约 30–45 分钟，不需要会编程）。`school-setup` 会在门户上找到你的课程并写好课程列表，不用你手动填写。
 >
-> 这是一名学生为自己的课程做的工具，分享出来让同学们也能用。它与都灵理工大学（Politecnico di Torino）**没有任何关联，也未获其认可**。如果你要运行它，请只使用你自己的账号，只收集你本来就有权查看的内容，并遵守你所在学校的 IT 和版权规定。本仓库中从不包含任何课程资料。许可证：[MIT](LICENSE)。
+> 这是一名学生为自己的课程做的工具，分享出来让其他学生也能用。它与都灵理工大学（Politecnico di Torino）**没有任何关联，也未获其认可**。如果你要运行它，请只使用你自己的账号，只收集你本来就有权查看的内容，并遵守你所在学校的 IT 和版权规定。本仓库中从不包含任何课程资料。许可证：[MIT](LICENSE)。
 
 目的：弄清楚有哪些作业、每项作业有什么要求，并为期末考试做准备。它应该做什么，一页纸的说明见 [docs/VISION.md](docs/VISION.md)。
 
-它在你自己的 Windows 电脑上运行。课程文件、wiki、报告和登录信息都不会离开这台电脑，也不会进入 Git。
+## 你需要什么
+
+- **Windows 10 或 11。** 目前还不支持 Mac 和 Linux。
+- **Google Chrome**、**Python** 3.12 或更新版本，以及 **Git**，都是免费的。
+- **你自己的 PoliTo 账号。**
+- **Claude Code 和付费的 Claude 订阅，每人一份。** 阅读由 Claude 完成，每个学生用自己的订阅运行 CourseSync。没有它，CourseSync 仍会下载并归档所有内容，但不会阅读任何文件。第一次完整读完一个学期会用掉订阅用量上限的很大一部分（[阅读的成本](docs/GETTING_STARTED.zh-CN.md#8-阅读的成本)）。
+
+它在你自己的电脑上运行。课程文件、wiki、报告和登录信息都不会离开这台电脑，也不会进入 Git。
 
 > 注：`docs/` 中的设计文档、程序生成的报告和 wiki 都是英文的；本文件只是 README 的中文版。
 
-## 状态（2026-10-21）
+## 状态（2026-12-03）
 
 | 部分 | 状态 |
 | --- | --- |
-| 收集 | ✅ 可用。已归档 348 个学校文件、Drive 上的教师文件以及 7 个 Google 文档/幻灯片导出；误收集的 92 个学生文件已删除；新出现的 Drive 文件夹会先暂停，等待决定 |
-| 阅读 | ✅ 可用（M3）。`reading-queue` 列出待读文件，`prepare` 转换 Office/Excel/ZIP，`course-reader` 助手为每个文件写一篇笔记，`wiki-check` 进行校验。目前 194 个可读文件中已读 27 个；测试中 45/45 个已知事实全部找到 |
-| Wiki、报告、资料库 | ✅ 可用（M4）。每门课程：作业（含计算出的状态）、通知、考试、主题；wiki 自带 Git 历史和 `log.md`；报告位于 `data/reports/LATEST.md`；可浏览的只读链接资料库 `data/library/` |
+| 设置 | ✅ `school-setup` 在门户上找到学生的课程（任何专业）并写好课程列表。目前在作者的建筑学课程上试过 |
+| 收集 | ✅ 课程页面（文件和公告）、studio 的 Drive 文件夹（屏蔽提交文件夹，新文件夹先暂停等待决定）以及老师的邮件（只读）。每个版本都会保留 |
+| 阅读 | ✅ Claude 完整阅读每个文件，并写一篇经过校验的笔记。在作者的学期中，356 个文件已读 354 个（另外 2 个是无法读取的格式） |
+| Wiki、报告、资料库 | ✅ 每门课程：带计算状态的作业、通知、考试、主题。每日报告、可浏览的资料库和 Obsidian 库 |
 | 运行方式 | ✅ 手动运行（在 Claude Code 中说 "run CourseSync"），或在 Claude 桌面应用中设为每日定时任务（[docs/DAILY_RUN.md](docs/DAILY_RUN.md)） |
 
 详情和后续计划：[docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -53,7 +61,7 @@
 
 完整的分步安装说明见 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md)。简要版本：所有命令都在 PowerShell 中、于你的 CourseSync 文件夹下运行。
 
-先创建 Python 环境，再安装唯一的第三方依赖（Playwright，用于访问学校门户网站）：
+安装一个私有的 Python 环境和它唯一的依赖（Playwright，用于学校门户），以及用来打开课程文件的两个免费工具（Poppler 和 LibreOffice）：
 
 ```powershell
 py -m venv .venv
@@ -63,17 +71,33 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-登录学校门户网站一次（会打开一个 Chrome 窗口；请自己登录，并且**不要**勾选"Do not remember login"）：
-
 ```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
+winget install --id oschwartz10612.Poppler --exact
 ```
 
-检查一个来源，但不下载任何文件：
+```powershell
+winget install --id TheDocumentFoundation.LibreOffice --exact
+```
+
+在这个文件夹中打开一个**新的** PowerShell 窗口，然后检查两个工具是否都能找到：
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py school-check --source polito_geomatics_2026_27 --download-limit 0
+.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
 ```
+
+找到你的课程并写好课程列表（会打开一个 Chrome 窗口；请自己登录）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py school-setup
+```
+
+再登录一次，这样以后的运行才能自动登录。**不要**勾选"Do not remember login"，并把 `YOUR_SOURCE_ID` 换成 `school-setup` 结果中的任一 `polito_…` ID：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py school-login --source YOUR_SOURCE_ID
+```
+
+然后在这个文件夹中打开 Claude Code，说 **run CourseSync**。
 
 运行全部自动化测试：
 
@@ -118,7 +142,7 @@ my-work/history/exercise-1/
   submitted/     最终提交的版本，与你交上去的完全一致
 ```
 
-- Studio C：它的三个部分各有自己的文件夹，`aud`、`up` 和 `statistics`，用于各自的练习。`studio-c` 用于属于整个 studio 的作业，比如小组的期末项目。这与 wiki 的结构一致，所以 `my-work/<course>/…` 对应的作业要求总是在 `wiki/<course>/assignments.md` 中。
+- 由多个模块组成的课程（比如 studio）每个模块有一个文件夹，放该模块的练习；整门课另有一个文件夹，放比如小组期末项目这样的作业（作者的 Studio C：`aud`、`up`、`statistics` 和 `studio-c`）。这与 wiki 的结构一致，所以 `my-work/<course>/…` 对应的作业要求总是在 `wiki/<course>/assignments.md` 中。
 - `my-work/README.md` 记录 Claude 会首先读取的关于你的信息：你的小组和你的作业要求编号。有变化时请告诉 Claude。
 - 作业文件夹由你自己创建，并把文件放进去。给草稿编号，让顺序一目了然。
 - 你查找的资料请自己复制到 `references/`（Claude 从不碰你的"下载"文件夹）。你要求时，Claude 可以像读取这个文件夹的其他内容一样读取它。
@@ -150,7 +174,7 @@ CourseSync/
   README.zh-CN.md      本文件（中文说明）
   CLAUDE.md            Claude 的工作规则
   docs/                设计文档（英文）
-  config/              sources.polito-2026-27.example.json（课程列表模板）+ sources.local.json（你自己的，不进入 Git）
+  config/              模板（*.example.json）+ 你的 sources.local.json 和 mail.local.json（由 school-setup 写出；不进入 Git）
   src/coursesync/      Python 程序
   scripts/             入口脚本和测试运行脚本
   tests/               自动化测试

@@ -2,28 +2,36 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A tool that keeps track of your PoliTo course material. Each run it:
+CourseSync keeps track of your PoliTo course material, whatever you study. Each run it:
 
-1. **collects** new and changed announcements and files from six school course pages and one Google Drive folder (never other students' uploads),
+1. **collects** new and changed announcements and files from your course pages on the Teaching Portal, and optionally from a studio's Google Drive folder and your teachers' e-mails (never other students' uploads),
 2. **reads** them completely (text and pictures) with Claude,
-3. keeps a **course wiki** — assignments and requirements, exam preparation, lecture topics, news — that you can browse or ask questions about,
+3. keeps a **course wiki** (assignments and their requirements, exam preparation, lecture topics, news) that you can browse or ask questions about,
 4. writes one short English **report**: `data/reports/LATEST.md`.
 
-> **New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (about 30–45 minutes, no programming needed). A ready course list for the 2026/27 Architecture courses is in `config/sources.polito-2026-27.example.json`.
+> **New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (about 30–45 minutes, no programming needed). `school-setup` finds your courses on the portal and writes your course list, so you don't fill it in by hand.
 >
-> One student made this for their own courses and shares it so classmates can use it too. It is **not affiliated with or endorsed by Politecnico di Torino**. If you run it, use only your own account, collect only what you may already see, and follow your school's IT and copyright rules. Course material is never part of this repository. License: [MIT](LICENSE).
+> One student made this for their own courses and shares it so other students can use it too. It is **not affiliated with or endorsed by Politecnico di Torino**. If you run it, use only your own account, collect only what you may already see, and follow your school's IT and copyright rules. Course material is never part of this repository. License: [MIT](LICENSE).
 
 Why: to know what the assignments are and what they require, and to prepare for the final exams. The one-page description of what it should do is [docs/VISION.md](docs/VISION.md).
 
-It runs on your own Windows computer. Course files, the wiki, reports and logins never leave it or go into Git.
+## What you need
 
-## Status (2026-10-21)
+- **Windows 10 or 11.** Mac and Linux are not supported yet.
+- **Google Chrome**, **Python** 3.12 or newer and **Git**, all free.
+- **Your own PoliTo account.**
+- **Claude Code with a paid Claude plan, one per person.** Claude does the reading, and each student runs CourseSync with their own plan. Without it, CourseSync still downloads and archives everything, but nothing is read. A first full semester uses a large part of a plan's usage limits ([what reading costs](docs/GETTING_STARTED.md#8-what-reading-costs)).
+
+It runs on your own computer. Course files, the wiki, reports and logins never leave it or go into Git.
+
+## Status (2026-12-03)
 
 | Part | State |
 | --- | --- |
-| Collect | ✅ Works. 348 school files + Drive teacher files and 7 Google Docs/Slides exports archived; 92 student files collected by mistake were deleted; new Drive folders are held for a decision |
-| Read | ✅ Works (M3). `reading-queue` lists what to read, `prepare` converts Office/Excel/ZIP, the `course-reader` helper writes one note per file, `wiki-check` verifies it. 27 of 194 readable files read so far; 45/45 known facts found in the test |
-| Wiki, report, library | ✅ Works (M4). Per course: assignments (with computed status), news, exam, topics; the wiki's own Git history and `log.md`; the report in `data/reports/LATEST.md`; a browsable `data/library/` of read-only links |
+| Set up | ✅ `school-setup` finds a student's courses on the portal, any major, and writes the course list. So far tried on the author's Architecture courses |
+| Collect | ✅ Course pages (files and announcements), a studio's Drive folder (hand-in folders blocked, new folders held for a decision) and teachers' e-mails (read-only). Every version is kept |
+| Read | ✅ Claude reads each file completely and writes a checked note. On the author's semester, 354 of 356 files are read (the other 2 are formats it can't read) |
+| Wiki, report, library | ✅ Per course: assignments with a computed status, news, exam, topics. A daily report, a browsable library and an Obsidian vault |
 | Running | ✅ By hand ("run CourseSync" in Claude Code) or as a daily scheduled task in the Claude desktop app ([docs/DAILY_RUN.md](docs/DAILY_RUN.md)) |
 
 Details and next steps: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -52,7 +60,7 @@ New to the project (or to programming)? Read in this order:
 
 The full setup, step by step, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The short version: all commands run in PowerShell from your CourseSync folder.
 
-Create the Python environment, then install the one third-party package (Playwright, used for the school portal):
+Install a private Python environment with its one package (Playwright, for the school portal), and the two free tools that open course files (Poppler and LibreOffice):
 
 ```powershell
 py -m venv .venv
@@ -62,17 +70,33 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Log in to the school portal once (a Chrome window opens; sign in yourself and leave "Do not remember login" unticked):
-
 ```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
+winget install --id oschwartz10612.Poppler --exact
 ```
 
-Check a source without downloading anything:
+```powershell
+winget install --id TheDocumentFoundation.LibreOffice --exact
+```
+
+Open a **new** PowerShell window in the folder, then check that both tools are found:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py school-check --source polito_geomatics_2026_27 --download-limit 0
+.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
 ```
+
+Find your courses and write your course list (a Chrome window opens; sign in yourself):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py school-setup
+```
+
+Sign in once more, so that later runs can sign in by themselves. Leave "Do not remember login" unticked, and replace `YOUR_SOURCE_ID` with any `polito_…` ID from `school-setup`'s answer:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py school-login --source YOUR_SOURCE_ID
+```
+
+Then open Claude Code in the folder and say **run CourseSync**.
 
 Run all automated tests:
 
@@ -117,7 +141,7 @@ my-work/history/exercise-1/
   submitted/     the final version exactly as you handed it in
 ```
 
-- Studio C: its three parts keep their own folders, `aud`, `up` and `statistics`, for their exercises. `studio-c` is for work that belongs to the whole studio, such as the group's final project. This matches the wiki, so the brief for `my-work/<course>/…` is always in `wiki/<course>/assignments.md`.
+- A course made of modules (like a studio) has a folder for each module, for that module's exercises, and one for the whole course, for work such as the group's final project (the author's Studio C: `aud`, `up`, `statistics` and `studio-c`). This matches the wiki, so the brief for `my-work/<course>/…` is always in `wiki/<course>/assignments.md`.
 - `my-work/README.md` holds facts about you that Claude reads first: your team and your brief codes. Tell Claude when something there changes.
 - Make the assignment folder yourself and put your files in. Number drafts so the order is clear.
 - Copy what you look up into `references/` yourself (Claude never touches your Downloads folder). Claude can read it when you ask, like the rest of the folder.
@@ -148,7 +172,7 @@ CourseSync/
   README.zh-CN.md      the same in Simplified Chinese
   CLAUDE.md            working rules for Claude
   docs/                design documents (English)
-  config/              sources.polito-2026-27.example.json (course list template) + sources.local.json (yours, not in Git)
+  config/              templates (*.example.json) + your sources.local.json and mail.local.json (written by school-setup; not in Git)
   src/coursesync/      the Python program
   scripts/             entry points and test runners
   tests/               automated tests

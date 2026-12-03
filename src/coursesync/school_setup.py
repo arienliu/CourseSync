@@ -353,7 +353,7 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
         written["mail"] = write_new(paths, names(None if existing_mail is not None else mail_config, MAIL_PROPOSED), mail)
     steps = []
     if written["sources"] and existing is not None:
-        steps.append(f"config-update --config {written['sources']} (dry run) shows the plan; accept it with --apply, then copy the file over {config}")
+        steps.append(f"config-update --file {written['sources']} (dry run) shows the plan; accept it with --apply, then copy the file over {config}")
     if written["mail"] and existing_mail is not None:
         steps.append(f"compare {written['mail']} with {mail_config}; the teacher list is used as {mail_config}")
     if added:

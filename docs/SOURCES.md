@@ -26,7 +26,7 @@ Measured with read-only listings on 2026-10-19; downloaded by 2026-10-20.
 
 > **HTTP in one paragraph.** Your browser talks to websites with *requests*. `GET` means "send me this page/file". `HEAD` means "tell me *about* this file (size, date) but don't send it" — much cheaper. The server answers with a status (200 = OK, 403 = forbidden, 404 = not found) and *headers* (facts about the response).
 
-For each of the six course pages, the program (inside the dedicated headless Chrome, see [ARCHITECTURE.md §2.4](ARCHITECTURE.md#24-the-dedicated-school-browser)):
+For each course page in the config (the author has six), the program (inside the dedicated headless Chrome, see [ARCHITECTURE.md §2.4](ARCHITECTURE.md#24-the-dedicated-school-browser)):
 
 1. opens `sviluppo.chiama_materia?cod_ins=<code>&incarico=<id>` and checks the page shows the right course code, teaching assignment and year 2026/27, so files never land under the wrong course;
 2. calls the file manager's JSON list `sviluppo.filemanager.list?p_id_inc=<id>`, then `&p_node=<folder key>` for every sub-folder, until the whole tree is known;
@@ -76,7 +76,7 @@ Top level of the folder:
 | `02_Deliveries` | Submission area: sub-folders per student or group | **Blocked** — never opened |
 | `Studio C` | 46 DWG + 46 JPG named `R<row>B<block>_<student name>` — student uploads (confirmed by the user 2026-10-20) | **Blocked** — never opened; the 92 copies were deleted |
 
-The two built-in blocks are listed in the code, `BLOCKED_DRIVE_FOLDERS` in `src/coursesync/common.py` — a safety floor no decision can lift (D27). Folders blocked later by a decision (§3.2) are treated the same way. The collector never requests anything inside them, the inventory rejects any listing that went inside one, and each blocked folder's ID is remembered (`scope_resolutions`) so it stays blocked even if renamed. `02_Deliveries` must exist (if it can't be found, the scan stops); `Studio C` may disappear.
+The two blocks are the Drive source's `blocked_folders` setting in the config (M7 step 2; until then they were `BLOCKED_DRIVE_FOLDERS` in the code) — a safety floor no decision can lift (D27). A folder marked `must_exist` must be found exactly once, otherwise the check records a gap and stops, so a renamed hand-in area is never crawled by accident; a Drive source without the setting is refused (`blocked_folders_missing`). Folders blocked later by a decision (§3.2) are treated the same way. The collector never requests anything inside them, the inventory rejects any listing that went inside one, and each blocked folder's ID is remembered (`scope_resolutions`) so it stays blocked even if renamed. `02_Deliveries` must exist (if it can't be found, the scan stops); `Studio C` may disappear.
 
 ### 3.2 New folders and student uploads
 

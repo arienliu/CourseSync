@@ -112,7 +112,7 @@ Why: the earlier approach (an AI agent clicking in the user's own Chrome) could 
 
 ```text
 CourseSync/
-  config/sources.local.json      the 7 sources, blocked folders, folder decisions (not in Git)
+  config/sources.local.json      sources, courses, each Drive source's blocked folders (not in Git; written by school-setup)
   data/                          everything the program produces (not in Git)
     state.sqlite3                the ledger
     originals/<sha256>           downloaded files, named by fingerprint, never changed
@@ -141,7 +141,7 @@ Layout and formats are in [WIKI.md](WIKI.md). In short:
 data/wiki/
   INDEX.md                 top index (generated)
   log.md                   one entry per run (append-only)
-  <course>/                geomatics, physics, aud, up, statistics, history, studio-c
+  <course>/                one per course in the config (the author's: geomatics, physics, aud, up, statistics, history, studio-c)
     index.md               every note of this course (generated)
     assignments.md  exam.md  topics.md  news.md     living course pages
     files/<name>--<sha8>.md                         one note per file content

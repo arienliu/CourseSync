@@ -16,7 +16,7 @@ The project is built in small milestones. Each ends with something that really w
 | M4 | Course wiki, report and library | ✅ Done (2026-10-21): course pages, wiki Git + log, report, library, run-start/run-end; first real run |
 | M5 | One week of real manual runs → **MVP done** | ⏭️ Next |
 | M6 | Daily schedule | ⬜ |
-| M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | 🟡 Steps 0–5 done 2026-12-03 (course table and hand-in folders from the config, proved with a made-up course; `school-setup` builds a new student's config from the portal); step 6 (docs) next |
+| M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 
 ## M1 — Ledger and file import ✅
 

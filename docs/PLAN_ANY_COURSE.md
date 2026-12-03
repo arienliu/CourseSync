@@ -81,7 +81,7 @@ Each step is one commit. Tests run before and after it, and existing tests must 
 
 It also writes `config/mail.local.json` with each course's teaching staff. It never removes a source and never guesses a course-page number: anything it can't confirm is left out and listed. The checks that already protect a run (course code, year, `to_inc`) are run on every course before the file is written.
 
-**Step 6 — Docs.**
+**Step 6 — Docs.** ✅ done 2026-12-03: both guides start from `school-setup` (hand-editing is the fallback), both READMEs rewritten (any PoliTo student, what you need, fresh status, `school-setup` quick start), WIKI/DAILY_RUN/ARCHITECTURE/SOURCES updated, decisions D66–D68 added (D65 in step 5).
 
 - `GETTING_STARTED` (both languages): step 3 becomes "run `school-setup`", and manual editing becomes the fallback.
 - `README.md` and `README.zh-CN.md` (user, 2026-12-03: wait until M7 is done, not before):
@@ -92,7 +92,7 @@ It also writes `config/mail.local.json` with each course's teaching staff. It ne
 - `WIKI.md`: the course folders and prefixes now come from the config.
 - `DAILY_RUN`, `ARCHITECTURE`, `SOURCES`: updated to match.
 - `DECISIONS.md`: new decisions for the config course table, the blocked-folder setting and `school-setup`.
-- The classmate config pack is no longer needed, or is rebuilt with the new fields.
+- The classmate config pack is no longer needed: `school-setup` replaces it, and the guide no longer mentions it.
 
 ## 5. How we know it works
 

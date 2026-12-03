@@ -106,7 +106,7 @@ A note counts only if all of these hold (code: `src/coursesync/wiki.py`):
 
 ## 3. Course pages
 
-Each course folder (`geomatics`, `physics`, `aud`, `up`, `statistics`, `history`, `studio-c`) has four living pages. Unlike notes, these are **updated** by every run — always citing notes, never replacing them. Claude writes them; `wiki-check` checks them (§3.5).
+Each course folder has four living pages. The folders, with each course's title and assignment prefix, come from the `courses` list of the registered config (`src/coursesync/courses.py`, M7): the author's seven keep their names (`geomatics`, `physics`, `aud`, `up`, `statistics`, `history`, `studio-c`); any other course gets its folder from its name (`machine-learning`) and its prefix from the initials (`ML`), unless the config sets `wiki` or `prefix`. A course made of modules (like Studio C) has a folder per module plus one for material shared by the whole course. Unlike notes, these are **updated** by every run — always citing notes, never replacing them. Claude writes them; `wiki-check` checks them (§3.5).
 
 **Sources.** Every fact in a page is a `- ` bullet with a **source link**: a link to the note it came from, with the page in the link text — `([brief p. 3](files/exercise-2-brief--1a2b3c4d.md))` — or a link to a news entry — `([news 2026-10-21](news.md#a533242-64583321))`. An empty section has the single bullet `- None.`
 
@@ -128,7 +128,7 @@ Each course folder (`geomatics`, `physics`, `aud`, `up`, `statistics`, `history`
 - **Deliverable:** …  · **Review criteria:** …  · **Group/individual:** …
 ```
 
-- One section per assignment: `## <ID> — <task>`, IDs `GEO-n`, `PHY-n`, `AUD-n`, `UP-n`, `PSM-n` (Statistics), `HIS-n`, `SC-n` (Studio C shared). IDs never change once used.
+- One section per assignment: `## <ID> — <task>`, IDs `<prefix>-n` with the course's prefix (the author's: `GEO-n`, `PHY-n`, `AUD-n`, `UP-n`, `PSM-n` (Statistics), `HIS-n`, `SC-n` (Studio C shared)). IDs never change once used.
 - **`Due:`** the current deadline, written `<date> — "exact quote" (source link)`. Dates follow the note rules: `2026-10-27 23:59`, `2026-11-18 (time not stated)`, `16 Nov (year not stated)`, `unclear`.
 - **`Was:`** an earlier deadline that a newer source replaced (kept, never deleted).
 - Two **`Due:`** lines = two sources disagree and neither is clearly a correction.
