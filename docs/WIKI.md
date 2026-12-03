@@ -210,7 +210,7 @@ A page that fails is listed with its errors and `wiki-check` exits with code 1 (
 ### 5.2 Structure
 
 1. **Title and one-line verdict** — date, time, e.g. "3 new things; all 7 sources checked".
-2. **Needs your attention** — only if something needs you: expired login, held Drive folders, conflicts, files that could not be read. When school pages were not checked because of the sign-in or a browser error (or are paused for it), this section starts with **"School needs you:** when you are at the computer, say "run CourseSync, I'm here" and sign in in the window that opens (D49)."
+2. **Needs your attention** — only if something needs you: expired login, held Drive folders, conflicts, files that could not be read, and every paused download from `report-status`'s `paused_files` (D69): name, course, tries and the last one, why in plain words, whether an older copy is saved, and who acts (`retry`: "next check" = the program tries again by itself; "you" = the user must decide). A file never downloaded at all comes first. When school pages were not checked because of the sign-in or a browser error (or are paused for it), this section starts with **"School needs you:** when you are at the computer, say "run CourseSync, I'm here" and sign in in the window that opens (D49)."
 3. **By course** — for each course with something new: *News*, *New & changed files*, *Assignments & deadlines* (new or changed), each linking to wiki and original.
 4. **Coming up** — deadlines in the next 14 days from all `assignments.md` tables.
 5. **Sources** — a small table: each source checked or not, new, changed, removed.

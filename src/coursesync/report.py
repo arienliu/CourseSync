@@ -10,7 +10,7 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from .common import Paths, Rejected, timestamp
-from . import courses, pages, wiki
+from . import courses, pages, retry, wiki
 
 WINDOW = 14   # days of "Coming up"
 REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}\.md$")
@@ -36,9 +36,15 @@ def source_status(db, source, run_started, since, table=None):
         gaps = sorted({g[0] for g in db.execute("SELECT code FROM check_gaps WHERE check_id=? AND resolved=0", (check["check_id"],))})
         out.update(scan=check["scan_state"], change_verification=check["change_verification"], gaps=gaps)
         # Every byte re-check that was due in this check (changed HEAD, 7-day rotation, new file) succeeded.
-        due_ok = not db.execute("SELECT 1 FROM verification_obligations WHERE check_id=? AND state!='satisfied'", (check["check_id"],)).fetchone()
+        open_tasks = [r[0] for r in db.execute("""SELECT t.state FROM verification_obligations v JOIN tasks t ON t.task_id=v.task_id
+            WHERE v.check_id=? AND v.state!='satisfied'""", (check["check_id"],))]
+        due_ok = not open_tasks
+        # Files still due in this check (out of time or download limit; the next check goes on), not counting paused ones.
+        out["downloads_waiting"] = len(open_tasks) - open_tasks.count("paused")
     else:
-        out.update(scan=None, change_verification=None, gaps=[])
+        out.update(scan=None, change_verification=None, gaps=[], downloads_waiting=0)
+    # D69: every paused download of the source, also one the latest check had no reason to look at again.
+    out["downloads_paused"] = len(paused_tasks(db, source["namespace"]))
     counts = {"new": 0, "changed": 0, "removed": 0, "news": 0}
     if since:
         for seq, n in db.execute("""SELECT v.local_version_seq=1, count(*) FROM resource_versions v JOIN resources r ON r.resource_id=v.resource_id
@@ -57,7 +63,7 @@ def source_status(db, source, run_started, since, table=None):
     verified = out["change_verification"] == "complete" or (out["change_verification"] == "partial" and not out["gaps"] and due_ok)
     out["verified_by"] = ("bytes" if out["change_verification"] == "complete" else "head") if verified else None
     out["no_updates_earned"] = bool(since and out["checked_in_this_run"] and out["scan"] == "complete"
-                                    and verified and not any(counts.values()))
+                                    and verified and not any(counts.values()) and not out["downloads_paused"])
     return out
 
 
@@ -77,6 +83,34 @@ def removed_since(db, since):
         gone = next(t for i, (s, t) in enumerate(seen) if s != "present" and all(x != "present" for x, _ in seen[i:]))
         if not since or gone > since:
             out.append({"resource_id": resource, "since": gone})
+    return out
+
+
+def paused_tasks(db, namespace):
+    """D69: the paused download task of each of a source's files (its current one), leaving out files the user or the
+    rules put out of scope (blocked files, purged student uploads)."""
+    return db.execute("""SELECT r.display_name, r.latest_saved_version_id, t.task_id FROM verification_tasks vt
+        JOIN tasks t ON t.task_id=vt.task_id JOIN resources r ON r.resource_id=vt.resource_id
+        WHERE r.source_namespace=? AND t.state='paused' AND coalesce((SELECT o.state FROM visibility_observations o
+            WHERE o.resource_id=r.resource_id ORDER BY o.recorded_at DESC, o.rowid DESC LIMIT 1), '')!='out_of_scope'
+        ORDER BY r.display_name""", (namespace,)).fetchall()
+
+
+def paused_files(db, sources, table):
+    """D69: every paused download: what, how many tries and the last one, why, whether an older copy is saved, and
+    whether the program tries again by itself ("retry": "next check") or a person must decide ("you")."""
+    out = []
+    for s in sources:
+        for row in paused_tasks(db, s["namespace"]):
+            last = db.execute(retry.LAST_ATTEMPT, (row["task_id"],)).fetchone()
+            last = dict(last) if last else None
+            sql, args = retry.retries_of(row["task_id"])
+            again = retry.retryable(last, db.execute(sql, args).fetchone()[0]) or bool(
+                last and s["kind"] == "polito_course" and last["error_code"] in retry.NATIVE)
+            out.append({"source_id": s["source_id"], "course": table.folder(s["course_id"]), "name": row["display_name"],
+                        "saved_before": row["latest_saved_version_id"] is not None, "error_code": last and last["error_code"],
+                        "tries": db.execute("SELECT count(*) FROM attempts WHERE task_id=?", (row["task_id"],)).fetchone()[0],
+                        "last_try": local(last and last["ended_at"]), "retry": "next check" if again else "you"})
     return out
 
 
@@ -124,7 +158,9 @@ def report_status(root, since=None, now=None, pdf_pages=None):
         db = ledger.db
         table = courses.of(db)
         window = run and run.get("window_from", run["started_at"])   # a take-over also counts the abandoned run's checks
-        sources = [source_status(db, s, window, since, table) for s in db.execute("SELECT * FROM sources ORDER BY rowid")]
+        all_sources = db.execute("SELECT * FROM sources ORDER BY rowid").fetchall()
+        sources = [source_status(db, s, window, since, table) for s in all_sources]
+        paused = paused_files(db, all_sources, table)
         held_items = [{**h, "source_id": s["source_id"]} for s in db.execute("SELECT source_id FROM sources WHERE kind='google_drive_folder'")
                       for h in held(db, s["source_id"])]
         library = {e["version_id"]: e for e in library_plan(db)}
@@ -158,7 +194,7 @@ def report_status(root, since=None, now=None, pdf_pages=None):
         "generated_at": moment.strftime("%Y-%m-%d %H:%M"), "report_file": f"data/reports/{stamp}.md",
         "run": run and {"run_id": run["run_id"], "started_at": local(run["started_at"])},
         "since": local(since), "first_report": since is None, "previous_report": (run or {}).get("previous_report"),
-        "sources": sources, "held_drive_items": held_items,
+        "sources": sources, "held_drive_items": held_items, "paused_files": paused,
         "files": files, "files_saved_in_total": total, "removed_online": removed,
         "announcements": [{"course": a["course"], "date": a["date"], "edited": a["edited"], "anchor": a["anchor"],
                            "news_entry": f"data/wiki/{a['course']}/news.md#{a['anchor']}" if a["anchor"] in written else None} for a in news],

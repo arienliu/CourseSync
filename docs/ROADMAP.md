@@ -145,6 +145,8 @@ Learned on day 2:
   3. ✅ (2026-11-05) Code `mail-check` (design A, user: full integration): 7 mail sources added with `config-update`; 13 tests, 299 pass.
   4. ✅ (2026-11-05) First real run: 1 teacher mail (Studio C) with its attachment; news entry written; step 3 of [DAILY_RUN.md](DAILY_RUN.md) runs `mail-check`. EPUB made readable the same day (D58).
 
+- ✅ **Paused downloads are retried and reported** (D69, 2026-12-04). Found while checking why a run re-downloaded 64 unchanged files (that part is D6, as designed): 8 files had been paused for weeks, two Geomatics photo sets never downloaded, and no report said so.
+
 ## Later (only if needed)
 
 - Drive API key for exact checksums and maybe the uploader (Q5).

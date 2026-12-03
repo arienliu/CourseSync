@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from coursesync import report, runs
+from coursesync import report, retry, runs
 from coursesync.common import Rejected
 import test_reading
 from test_reading import note
@@ -114,6 +114,35 @@ class ReportStatusCase(unittest.TestCase):
         db.execute("INSERT INTO visibility_observations VALUES('VO1',?,?,?,'not_observed','x','2026-10-19T12:00:00.000Z')", (source, res, check))
         d = self.drive(since)
         self.assertEqual(d["removed"], 1); self.assertFalse(d["no_updates_earned"])   # a file gone online is an update
+
+    def test_paused_files_are_listed(self):
+        # D69: a paused download keeps a check partial; the report says which file, why, and who retries it.
+        db = self.c.l.db
+        ob, task = db.execute("SELECT obligation_id, task_id FROM verification_obligations ORDER BY obligation_id LIMIT 1").fetchone()
+        db.execute("UPDATE verification_obligations SET state='pending' WHERE obligation_id=?", (ob,))
+        db.execute("UPDATE tasks SET state='paused', blocked_reason='resource' WHERE task_id=?", (task,))
+        db.execute("""UPDATE attempts SET state='failed', error_code='school_request_failed', ended_at='2026-10-19T10:00:00.000Z'
+            WHERE attempt_id=(SELECT attempt_id FROM attempts WHERE task_id=? ORDER BY attempt_seq DESC LIMIT 1)""", (task,))
+        r = self.status()
+        [paused] = r["paused_files"]
+        self.assertEqual((paused["retry"], paused["error_code"], paused["saved_before"], paused["tries"]), ("next check", "school_request_failed", True, 1))
+        d = next(s for s in r["sources"] if s["source_id"] == paused["source_id"])
+        self.assertEqual((d["downloads_paused"], d["downloads_waiting"]), (1, 0)); self.assertFalse(d["no_updates_earned"])
+        # still listed, and still blocking "no updates", when the latest check had no reason to look at the file again
+        runs.run_start(self.c.root, clock=lambda: "2026-10-19T09:00:00.000Z")
+        db.execute("UPDATE source_checks SET change_verification='complete'"); db.execute("UPDATE verification_obligations SET state='satisfied'")
+        d = self.drive("2026-10-19T11:00:00.000Z")
+        self.assertEqual(d["downloads_paused"], 1); self.assertFalse(d["no_updates_earned"])
+        for n in range(3):
+            db.execute("INSERT INTO ownership_history VALUES(?,1,?,'2026-10-20T10:00:00.000Z')", (f"H{n}", "resume:" + retry.evidence(task, "school_request_failed", "x")))
+        self.assertEqual(self.status()["paused_files"][0]["retry"], "you")   # three retries made: now the user decides
+        db.execute("DELETE FROM ownership_history WHERE event_id IN ('H0','H1','H2')")
+        db.execute("UPDATE attempts SET error_code='disk_limit' WHERE task_id=?", (task,))
+        self.assertEqual(self.status()["paused_files"][0]["retry"], "you")   # a full disk needs a person
+        res, source, check = db.execute("""SELECT r.resource_id, s.source_id, v.check_id FROM verification_tasks vt JOIN resources r ON r.resource_id=vt.resource_id
+            JOIN sources s ON s.namespace=r.source_namespace JOIN verification_obligations v ON v.task_id=vt.task_id WHERE vt.task_id=?""", (task,)).fetchone()
+        db.execute("INSERT INTO visibility_observations VALUES('VO9',?,?,?,'out_of_scope','x','2026-10-20T12:00:00.000Z')", (source, res, check))
+        self.assertEqual(self.status()["paused_files"], [])   # a file the user blocked is not reported
 
     def write(self, name, text):
         p = self.reports / name; p.write_text(text, encoding="utf-8"); return f"data/reports/{name}"

@@ -54,6 +54,7 @@ One command-line program: `python scripts/coursesync.py <command>`.
 | `drive_runtime.py`, `collectors.py` | Google Drive: public folder listing and downloads (plain HTTPS) |
 | `inventory.py` | Turns a file list into a *manifest*; decides what is new, changed, removed or out of scope |
 | `storage.py`, `transport.py` | Safe downloads into staging, size limits, checksums, archiving, file policies (`read` / `save_only`) |
+| `retry.py` | Which paused downloads the next check tries again: temporary failures, at most once every 12 h and 3 times (D69) |
 | `ledger.py`, `schema.sql`, `migration.py` | The SQLite database: tables, upgrades, backups |
 | `guard.py` | One run at a time (a Windows *mutex*) |
 | `service.py` | Ties the steps of a collection together |
@@ -71,7 +72,7 @@ One command-line program: `python scripts/coursesync.py <command>`.
 | `prepare` | ✅ built (`prepare.py`). Convert what Claude cannot open directly (Word/PowerPoint → PDF via LibreOffice; Excel → text tables; ZIP → members) |
 | `wiki-check` | ✅ built (`wiki.py`, `pages.py`). Check notes and course pages (format, page coverage, links, known file); generate the assignments tables; rebuild all indexes (R17–R19) |
 | `news-queue` | ✅ built (`pages.py`). Announcements that have no `news.md` entry yet, with their text |
-| `report-status` / `report-publish` | ✅ built (`report.py`). The mechanical facts for the report as JSON; check a written report's links and copy it to `LATEST.md` |
+| `report-status` / `report-publish` | ✅ built (`report.py`). The mechanical facts for the report as JSON (including paused downloads, D69); check a written report's links and copy it to `LATEST.md` |
 | `library-build` | ✅ built (`library.py`). Rebuild `data/library/` from the ledger with read-only hard links (R23) |
 | `run-start` / `run-end`, `wiki-commit` | ✅ built (`runs.py`). Mark and record a run (`data/runs/`); append `log.md`; commit the wiki's own Git history |
 

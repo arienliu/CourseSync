@@ -6,6 +6,7 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 
 from .common import Paths, Rejected, encoded, parse, sha, now, timestamp
+from . import retry
 from .collectors import make_manifest
 from .guard import Session
 from .school import SchoolBrowser, settings_for, RELOGIN
@@ -85,11 +86,14 @@ def download_school(session, root, collected, browser, limit=1, selected_ids=(),
         if not head or head["status"] != 200 or head["content_length"] is None: continue
         if band and (head["content_length"] > SMALL_FILE_BYTES) != (band == "large"): continue
         if row["state"] == "paused":
-            old = read_rows(root, "SELECT error_code FROM attempts WHERE task_id=? ORDER BY attempt_seq DESC LIMIT 1", (row["task_id"],))
-            if not old or old[0]["error_code"] not in ("chrome_file_host_blocked", "native_download_not_received"):
+            old = read_rows(root, retry.LAST_ATTEMPT, (row["task_id"],))
+            if old and old[0]["error_code"] in retry.NATIVE:
+                evidence = "New dedicated program context returned authenticated listing and current HEAD 200; resume original native-transfer-blocked task only"
+            elif retry.due(old[0] if old else None, read_rows(root, *retry.retries_of(row["task_id"]))[0]["n"]):
+                evidence = retry.evidence(row["task_id"], old[0]["error_code"], "current HEAD 200")
+            else:
                 continue
-            accepted(session.submit("resume_task", task_id=row["task_id"],
-                evidence="New dedicated program context returned authenticated listing and current HEAD 200; resume original native-transfer-blocked task only"))
+            accepted(session.submit("resume_task", task_id=row["task_id"], evidence=evidence))
         prepared = session.submit("prepare_attempt", task_id=row["task_id"])
         if prepared.get("admission_state") == "rejected":
             results.append({"remote_id": remote, "state": "blocked", "reason_code": prepared["reason_code"]})

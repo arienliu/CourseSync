@@ -89,6 +89,42 @@ class DriveRuntimeCase(unittest.TestCase):
         self.assertEqual(result[1]["receipt"]["admission_state"], "accepted")
         self.assertEqual(c.l.one("SELECT count(*) FROM attempts WHERE state IN('prepared','running','unknown')")[0], 0)
 
+    def test_paused_temporary_failure_is_retried_once_after_gap(self):
+        # D69: a transfer cut off by the network pauses the file; a check 1 minute later leaves it alone,
+        # the next day's check tries it once more and saves it.
+        c = self.c
+        files = [entry("bad", "bad.pdf", "file", "root")]
+        transport, seen = self.transport({"bad": Rejected("network_unavailable")})
+        self.assertEqual(self.run_downloads(self.collection(files), transport)[0]["reason_code"], "network_unavailable")
+        self.assertEqual(c.l.one("SELECT state FROM tasks WHERE stage='download'")[0], "paused")
+        c.time = "2026-10-19T10:01:00.000Z"
+        transport, seen = self.transport()
+        self.assertEqual(self.run_downloads(self.collection(files), transport), []); self.assertEqual(seen, [])
+        c.new_run("2026-10-20T10:00:00.000Z")
+        result = self.run_downloads(self.collection(files), transport)
+        self.assertEqual(seen, ["bad"]); self.assertEqual(result[0]["receipt"]["admission_state"], "accepted", result)
+        self.assertEqual(c.l.one("SELECT count(*) FROM resource_versions")[0], 1)
+
+    def test_retries_stop_after_three(self):
+        c = self.c
+        files = [entry("bad", "bad.pdf", "file", "root")]
+        transport, seen = self.transport({"bad": Rejected("network_unavailable")})
+        self.run_downloads(self.collection(files), transport)
+        for day in ("20", "21", "22", "23"):
+            c.new_run(f"2026-10-{day}T10:00:00.000Z")
+            self.run_downloads(self.collection(files), transport)
+        self.assertEqual(seen, ["bad"] * 4)   # the first try and three retries; nothing on the 23rd
+        self.assertEqual(c.l.one("SELECT state FROM tasks WHERE stage='download'")[0], "paused")
+
+    def test_paused_failure_that_needs_a_person_stays_paused(self):
+        c = self.c
+        files = [entry("bad", "bad.pdf", "file", "root")]
+        self.run_downloads(self.collection(files), self.transport({"bad": Rejected("http_403")})[0])
+        c.new_run("2026-10-21T10:00:00.000Z")
+        transport, seen = self.transport()
+        self.assertEqual(self.run_downloads(self.collection(files), transport), []); self.assertEqual(seen, [])
+        self.assertEqual(c.l.one("SELECT state FROM tasks WHERE stage='download'")[0], "paused")
+
     def test_current_md5_mismatch_cannot_publish_version(self):
         collected = self.collection([entry("one", "one.pdf", "file", "root", md5="0" * 32)])
         result = self.run_downloads(collected)

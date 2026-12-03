@@ -583,5 +583,30 @@ class SchoolLedgerCase(unittest.TestCase):
         self.assertEqual(c.l.one("SELECT count(*) FROM resource_versions")[0], 1)
         self.assertEqual(c.l.one("SELECT count(*) FROM external_actions WHERE state!='ended'")[0], 0)
 
+    def test_paused_temporary_failure_is_retried_once_after_gap(self):
+        # D69 (2026-12-04): GR_04.zip and GR_05.zip were paused after one cut-off transfer and never tried again.
+        c = self.fixture
+        session = SimpleNamespace(submit=lambda op, **kw: c.call(op, **kw))
+        outcome = [Rejected("school_request_failed")]
+        def download(url, destination, head):
+            if outcome: raise outcome.pop()
+            destination.parent.mkdir(parents=True); destination.write_bytes(fixtures.PDF)
+            return {"path": str(destination), "size": len(fixtures.PDF), "sha256": sha(fixtures.PDF), "acquired_at": c.time}
+        def check():
+            item = c.file(remote="123")
+            collection = {"collector_version": "school-fixture", "identity": {"course_code": "01TEST", "academic_year": "2026/27", "teaching_assignment_id": "100", "evidence": "fixture"},
+                          "batches": c.school_batches([item]), "gaps": []}
+            browser = SimpleNamespace(collect=lambda *args: (collection, {"123": "https://file.didattica.polito.it/dl/MATDID/123"}, {"123": item["metadata"]["head"]}), download=download)
+            with patch("coursesync.retry.now", side_effect=lambda: c.time):
+                return download_school(session, c.root, collect_school(session, c.root, "config/test.json", c.school, browser, float("inf")), browser, 5)
+        self.assertEqual(check()[0]["reason_code"], "school_request_failed")
+        self.assertEqual(c.l.one("SELECT state FROM tasks WHERE stage='download'")[0], "paused")
+        c.time = "2026-10-19T10:01:00.000Z"
+        self.assertEqual(check(), [])   # too soon: at most one try per 12 hours
+        c.new_run("2026-10-20T10:00:00.000Z")
+        result = check()
+        self.assertEqual(result[0]["receipt"]["admission_state"], "accepted", result)
+        self.assertEqual(c.l.one("SELECT count(*) FROM resource_versions")[0], 1)
+
 
 if __name__ == "__main__": unittest.main()

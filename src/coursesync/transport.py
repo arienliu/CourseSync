@@ -1,4 +1,5 @@
 """Bounded anonymous/API-key HTTPS. Never reads browser profiles or cookies."""
+import http.client
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from .storage import MAX_FILE,MIN_FREE,preflight
 
 GOOGLE_HOSTS={"www.googleapis.com","drive.google.com","drive.usercontent.google.com","docs.google.com"}
 SCHOOL_HOSTS={"didattica.polito.it","file.didattica.polito.it"}
+CUT_OFF={"network_unavailable","incomplete_download","download_size_mismatch"}   # transfers that stopped short (D69)
 # An allowed host may hand downloads to servers with changing names. Only these exact shapes are accepted:
 # docs.google.com sends Docs/Sheets/Slides exports to e.g. doc-08-cc-docstext.googleusercontent.com (seen 2026-10-20).
 HOST_PATTERNS={"docs.google.com":re.compile(r"doc-[0-9a-z]{2}-[0-9a-z]{2}-(docstext|sheets|slides)\.googleusercontent\.com")}
@@ -71,23 +73,33 @@ class Transport:
         elif free<MIN_FREE:raise Rejected("disk_limit")
         partial=destination.with_suffix(destination.suffix+".part")
         if partial.exists():raise Rejected("partial_candidate_requires_review")
-        count=0;started=time.monotonic()
-        with self.open(url,headers=headers) as response:
-            content_length=response.headers.get("Content-Length")
-            if content_length:
-                declared=int(content_length);preflight(declared,free)
-                if expected_size is not None and declared!=expected_size:raise Rejected("remote_size_changed")
-            with partial.open("xb") as output:
-                while True:
-                    if time.monotonic()-started>=15*60:raise Rejected("download_budget_review_required")
-                    block=response.read(min(1024**2,MAX_FILE-count+1))
-                    if not block:break
-                    if count+len(block)>MAX_FILE:raise Rejected("file_limit")
-                    if shutil.disk_usage(destination.parent).free-2*len(block)<MIN_FREE+count:raise Rejected("disk_limit")
-                    output.write(block);count+=len(block)
-                output.flush();os.fsync(output.fileno())
-        if expected_size is not None and count!=expected_size:raise Rejected("download_size_mismatch")
-        if content_length and count!=int(content_length):raise Rejected("incomplete_download")
+        count=0;started=time.monotonic();created=False
+        try:
+            with self.open(url,headers=headers) as response:
+                content_length=response.headers.get("Content-Length")
+                if content_length:
+                    declared=int(content_length);preflight(declared,free)
+                    if expected_size is not None and declared!=expected_size:raise Rejected("remote_size_changed")
+                with partial.open("xb") as output:
+                    created=True
+                    try:
+                        while True:
+                            if time.monotonic()-started>=15*60:raise Rejected("download_budget_review_required")
+                            block=response.read(min(1024**2,MAX_FILE-count+1))
+                            if not block:break
+                            if count+len(block)>MAX_FILE:raise Rejected("file_limit")
+                            if shutil.disk_usage(destination.parent).free-2*len(block)<MIN_FREE+count:raise Rejected("disk_limit")
+                            output.write(block);count+=len(block)
+                    except (TimeoutError,ConnectionError,http.client.IncompleteRead):
+                        raise Rejected("network_unavailable") from None   # cut off mid-transfer: temporary (D69)
+                    output.flush();os.fsync(output.fileno())
+            if expected_size is not None and count!=expected_size:raise Rejected("download_size_mismatch")
+            if content_length and count!=int(content_length):raise Rejected("incomplete_download")
+        except Rejected as error:
+            # D69: the next check may try again in a new attempt folder; this attempt's own cut-off bytes can never be
+            # verified, so they are not kept. A .part left by a crash (found above) is still left for review.
+            if created and error.code in CUT_OFF:partial.unlink(missing_ok=True)
+            raise
         partial.rename(destination)
         return {"path":str(destination),"size":count}
 

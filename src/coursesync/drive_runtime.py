@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .common import Paths, Rejected, encoded, now, parse, sha, blocked_rules
+from . import retry
 from .folders import builtin_blocked_ids, current_decisions, known_remote_ids
 from .collectors import ID, collect_public_drive, make_manifest
 from .guard import Session
@@ -115,11 +116,16 @@ def download_drive(session, root, collected, limit=1, selected_ids=(), transport
         if len(results) >= limit or (deadline is not None and time.monotonic() >= deadline): break
         remote = row["remote_resource_id"]
         if selected_ids and remote not in selected_ids: continue
-        if row["state"] in ("paused", "waiting", "interrupted"): continue
+        if row["state"] in ("waiting", "interrupted"): continue
         # New files in a held batch wait for a decision (R9); files known from before still re-download.
         if row["parent"] in collected.get("held_folders", ()) and remote not in collected.get("known", ()): continue
         url = collected["downloads"].get(remote)
         if not isinstance(url, str): continue
+        if row["state"] == "paused":
+            old = read_rows(root, retry.LAST_ATTEMPT, (row["task_id"],))
+            if not retry.due(old[0] if old else None, read_rows(root, *retry.retries_of(row["task_id"]))[0]["n"], clock()): continue
+            accepted(session.submit("resume_task", task_id=row["task_id"],
+                evidence=retry.evidence(row["task_id"], old[0]["error_code"], "listed again now")))
         prepared = session.submit("prepare_attempt", task_id=row["task_id"])
         if prepared.get("admission_state") == "rejected":
             outcome = {"remote_id": remote, "state": "blocked", "reason_code": prepared["reason_code"]}
