@@ -58,6 +58,8 @@ The last lines should say `"successful": true`.
 
 ## 3. Make your course list
 
+> **Got the config files from a classmate?** Copy both into your `config` folder, follow the `READ-ME-FIRST.txt` that came with them (check your sections, set the mail date), then go straight to [step 4](#4-sign-in-to-the-school-portal-once).
+
 Your course list lives in `config\sources.local.json`. It stays on your computer and never goes into Git. Start from the template for this semester:
 
 ```powershell
