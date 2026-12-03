@@ -77,6 +77,10 @@ def main():
     attended.add_argument("--source", action="append", default=[], help="Default: every school page in the configuration")
     attended.add_argument("--download-limit", type=int, default=100)
     attended.add_argument("--timeout", type=int, default=600, help="Seconds to wait for the sign-in")
+    setup = sub.add_parser("school-setup", help="Find your courses on the portal and propose a config (one visible window; read-only towards the school)")
+    setup.add_argument("--config", default="config/sources.local.json")
+    setup.add_argument("--mail-config", default="config/mail.local.json")
+    setup.add_argument("--timeout", type=int, default=600, help="Seconds to wait for the sign-in")
     drive = sub.add_parser("drive-check", help="Explicit manual public Drive collection and blob downloads")
     drive.add_argument("--config", default="config/sources.local.json")
     drive.add_argument("--source", required=True)
@@ -207,6 +211,10 @@ def main():
             if any(not x.isdecimal() for x in args.download_id): raise Rejected("invalid_school_id")
             result = school_check(root, args.config, args.source, download_limit=args.download_limit,
                 download_ids=args.download_id, login_proof=args.resume_after_login, resume_evidence=args.resume_reviewed)
+        elif args.command == "school-setup":
+            from .school_setup import school_setup
+            print(f"A Chrome window is opening: sign in to PoliTo there (up to {args.timeout // 60} min).", file=sys.stderr, flush=True)
+            result = school_setup(root, args.config, args.mail_config, timeout=args.timeout)
         elif args.command == "school-attended":
             from .school_runtime import school_attended
             if not 0 <= args.download_limit <= 20000: raise Rejected("invalid_download_limit")

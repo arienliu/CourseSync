@@ -74,7 +74,7 @@ Each step is one commit. Tests run before and after it, and existing tests must 
 - Research P2 (the official app interface) at the same time.
 - Write the findings into `docs/SOURCES.md` before any code.
 
-**Step 5 — `school-setup`.** The command signs in like `school-attended` (a visible window; the user signs in themself). It then lists the courses found and writes a **proposed** config:
+**Step 5 — `school-setup`.** ✅ built 2026-12-03 (`src/coursesync/school_setup.py`, `tests/test_school_setup.py`, D65). Real check: run as a new student it found the same six pages as the author's hand-made config (Studio C with its three modules) and one teacher per page; run on the existing config it proposed nothing. Names it cannot split surely into first and last are listed for the user. Not covered: co-lecturers and the Drive folder (by hand). The command signs in like `school-attended` (a visible window; the user signs in themself). It then lists the courses found and writes a **proposed** config:
 
 - If none exists, `config/sources.local.json`.
 - If one exists, a new file next to it, which `config-update` shows as a plan to accept.

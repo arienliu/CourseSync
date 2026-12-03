@@ -1,0 +1,255 @@
+"""school-setup (M7 step 5): made-up portal pages; only pages that confirm their own number are proposed."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from coursesync import courses, school_setup as setup
+from coursesync.common import Rejected
+from coursesync.school import RELOGIN
+
+TEST_ROOT = ROOT / "data" / "m1-tests"
+TEST_ROOT.mkdir(parents=True, exist_ok=True)
+TODAY = "2026-12-03"
+
+
+def entry(code, name, id_=None, url="", modules=()):
+    """A course-list row as the portal sends it (2026-12-03): whole-number ids; a course with modules lists them."""
+    row = {"name": name, "shortcode": code, "numcor": 1, "alfa": "JJ-JJ", "cfu": 6, "isModule": False, "hasModules": bool(modules),
+           "id": id_, "teacherId": 1, "teacherName": "x", "year": 2027, "url": url, "previousEditions": [{"id": 1}]}
+    if modules:
+        row["modules"] = [{**entry(code, n, i), "isModule": True} for n, i in modules]
+    return row
+
+
+def page(code, title, number, letters="JJ-JJ", teachers=(), year="2026/27"):
+    """What a course page shows: heading, the selected year option (with its to_inc) and the teacher links."""
+    section = f" ({letters})" if letters else ""
+    return {"heading": f"{code} - {title}{section} (6 cfu)",
+            "selected": [{"text": f"{year} - {title} ({code})",
+                          "value": f"/pls/portal30/sviluppo.portlet_corsi.altri_anni?cod_ins={code}&from_inc={number}&to_inc={number}&a_acc=2027"}],
+            "teachers": list(teachers)}
+
+
+def link(code, number):
+    return f"https://didattica.polito.it/pls/portal30/sviluppo.chiama_materia?cod_ins={code}&incarico={number}"
+
+
+class FakePortal:
+    def __init__(self, rows, links, pages, relogin=()):
+        self.rows, self.hrefs, self.pages, self.relogin, self.opened = rows, links, pages, set(relogin), []
+
+    def sign_in(self, timeout):
+        # The real answer also carries personal data; school-setup must read only `carico`.
+        return json.dumps({"success": True, "data": {"anagrafica": {"data": {"codiceFiscale": {"value": "SECRET"}}},
+                                                     "carico": {"data": self.rows}}}).encode()
+
+    def links(self):
+        return self.hrefs
+
+    def observe(self, code, number):
+        self.opened.append((code, number))
+        if (code, number) in self.relogin:
+            raise Rejected(RELOGIN)
+        if (code, number) not in self.pages:
+            raise Rejected("school_navigation_failed")
+        return self.pages[(code, number)]
+
+
+def made_up_portal(**kw):
+    rows = [entry("01ABCDE", "Machine Learning", 111),
+            entry("02FGHIJ", "Design Studio", 221, modules=[("Architecture", 221), ("Urban planning", 222)]),
+            entry("03KLMNO", "Data Ethics", 999)]                    # its id is not its page number
+    links = [link("03KLMNO", "333"), link("03KLMNO", "333"),         # only a link has the right number
+             link("09ZZZZZ", "900")]                                 # a link to a course not in the list
+    pages = {("01ABCDE", "111"): page("01ABCDE", "Machine Learning", "111", teachers=["Ada Lovelace"]),
+             ("02FGHIJ", "221"): page("02FGHIJ", "Design Studio (Architecture)", "221", "AA-ZZ", ["Gio Ponti"]),
+             ("02FGHIJ", "222"): page("02FGHIJ", "Design Studio (Urban planning)", "222", "AA-ZZ", ["Maria de la Cruz"]),
+             ("03KLMNO", "999"): page("03KLMNO", "Data Ethics", "333"),  # the page shows another to_inc
+             ("03KLMNO", "333"): page("03KLMNO", "Data Ethics", "333", None)}
+    return FakePortal(rows, links, pages, **kw)
+
+
+class SetupCase(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="setup-", dir=TEST_ROOT))
+        (self.root / "config").mkdir()
+        for name in ("sources.polito-2026-27.example.json", "mail.example.json"):
+            shutil.copyfile(ROOT / "config" / name, self.root / "config" / name)
+
+    def tearDown(self):
+        assert self.root.resolve().is_relative_to(TEST_ROOT.resolve())
+        shutil.rmtree(self.root)
+
+    def run_setup(self, portal):
+        return setup.plan_setup(self.root, portal, today=TODAY)
+
+    def read(self, relative):
+        return json.loads((self.root / relative).read_text(encoding="utf-8"))
+
+    def test_new_student_gets_a_config_of_confirmed_pages_only(self):
+        result = self.run_setup(made_up_portal())
+        self.assertEqual(result["written"], {"sources": "config/sources.local.json", "mail": "config/mail.local.json"})
+        cfg = self.read("config/sources.local.json")
+        school = {(s["course_code"], s["teaching_assignment_id"]) for s in cfg["sources"] if s["kind"] == "polito_course"}
+        self.assertEqual(school, {("01ABCDE", "111"), ("02FGHIJ", "221"), ("02FGHIJ", "222"), ("03KLMNO", "333")})
+        self.assertFalse(any(s["course_code"] in ("01PRYWG", "01WOSWG") for s in cfg["sources"] if "course_code" in s))   # no author course
+        reasons = {(x["code"], x.get("page")): x["reason"] for x in result["left_out"]}
+        self.assertEqual(reasons, {("03KLMNO", "999"): "page_number_not_confirmed",
+                                   ("09ZZZZZ", "900"): "linked on the student page but not in its course list"})
+        by_id = {c["course_id"]: c for c in cfg["courses"]}
+        studio = by_id["design_studio"]
+        self.assertFalse(studio["teaching_unit"])
+        parts = sorted(c["course_name"] for c in cfg["courses"] if c["parent_course_id"] == "design_studio")
+        self.assertEqual(parts, ["Architecture", "Urban planning"])
+        table = courses.build(cfg["courses"])   # valid table: folders and prefixes unique
+        self.assertEqual(len(set(table.by_folder)), len(cfg["courses"]))
+        mails = {s["course_id"] for s in cfg["sources"] if s["kind"] == "polito_mail"}
+        self.assertEqual(mails, set(by_id))   # one per course, the studio included
+        ml = next(s for s in cfg["sources"] if s.get("course_code") == "01ABCDE")
+        self.assertEqual((ml["academic_year"], ml["course_entry_url"], ml["enabled"]),
+                         ("2026/27", "https://didattica.polito.it/pls/portal30/sviluppo.chiama_materia?incarico=111", False))
+        added = {a["code"] + "/" + a["page"]: a["letters"] for a in result["added"]}
+        self.assertEqual(added["01ABCDE/111"], "JJ-JJ"); self.assertIsNone(added["03KLMNO/333"])
+        mail = self.read("config/mail.local.json")
+        self.assertEqual(mail["collect_from"], TODAY); self.assertNotIn("catch_up", mail)
+        self.assertIn({"first": "Ada", "last": "Lovelace", "course_id": "machine_learning"},
+                      [{k: t[k] for k in ("first", "last", "course_id")} for t in mail["teachers"]])
+        self.assertEqual(len(result["names_to_check"]), 1); self.assertIn("Maria de la Cruz", result["names_to_check"][0])
+        for name in ("sources.local.json", "mail.local.json"):
+            self.assertNotIn("SECRET", (self.root / "config" / name).read_text(encoding="utf-8"))   # only `carico` is read
+        self.assertNotIn("SECRET", json.dumps(result))
+
+    def test_existing_config_is_never_replaced(self):
+        self.run_setup(made_up_portal())
+        before = (self.root / "config/sources.local.json").read_bytes()
+        again = self.run_setup(made_up_portal())   # nothing new: nothing written
+        self.assertEqual(again["written"], {"sources": None, "mail": None}); self.assertEqual(len(again["already_in_config"]), 4)
+        portal = made_up_portal()
+        portal.rows.append(entry("04PQRST", "Robotics", 444))
+        portal.pages[("04PQRST", "444")] = page("04PQRST", "Robotics", "444", teachers=["Alan Turing"])
+        result = self.run_setup(portal)
+        self.assertEqual(result["written"], {"sources": "config/sources.proposed.local.json", "mail": "config/mail.proposed.local.json"})
+        self.assertEqual((self.root / "config/sources.local.json").read_bytes(), before)
+        proposed = self.read("config/sources.proposed.local.json")
+        old = json.loads(before)
+        self.assertEqual(proposed["sources"][:len(old["sources"])], old["sources"])   # everything kept, in order
+        self.assertEqual([s["source_id"] for s in proposed["sources"][len(old["sources"]):]],
+                         ["polito_robotics_2026_27", "mail_robotics_2026_27"])
+        self.assertIn("config-update", result["next"][0])
+        self.assertEqual(self.run_setup(portal)["written"]["sources"], "config/sources.proposed-2.local.json")   # a new name, never a replacement
+
+    def test_module_added_later_joins_its_parent(self):
+        portal = made_up_portal()
+        del portal.pages[("02FGHIJ", "222")]
+        self.run_setup(portal)
+        cfg = self.read("config/sources.local.json")
+        self.assertIn("design_studio", {c["course_id"] for c in cfg["courses"]})
+        result = self.run_setup(made_up_portal())
+        proposed = self.read("config/sources.proposed.local.json")
+        new = [c for c in proposed["courses"] if c["course_id"] not in {x["course_id"] for x in cfg["courses"]}]
+        self.assertEqual([(c["course_name"], c["parent_course_id"]) for c in new], [("Urban planning", "design_studio")])
+        self.assertEqual([a["page"] for a in result["added"]], ["222"])
+
+    def test_unknown_layout_and_lost_sign_in_stop(self):
+        with self.assertRaises(Rejected) as e:
+            setup.course_list(json.dumps({"data": {"carico": {"rows": []}}}).encode())
+        self.assertEqual(e.exception.code, setup.LAYOUT)
+        with self.assertRaises(Rejected) as e:
+            setup.course_list(b"<html>sign in</html>")
+        self.assertEqual(e.exception.code, RELOGIN)
+        with self.assertRaises(Rejected) as e:
+            self.run_setup(made_up_portal(relogin=[("02FGHIJ", "221")]))
+        self.assertEqual(e.exception.code, RELOGIN)
+        self.assertEqual(sorted(p.name for p in (self.root / "config").iterdir()),
+                         ["mail.example.json", "sources.polito-2026-27.example.json"])   # nothing written
+
+    def test_page_of_another_course_or_year_is_refused(self):
+        other = page("01ABCDE", "Machine Learning", "111")
+        other["heading"] = "05UVWXY - Something else (6 cfu)"
+        with self.assertRaises(Rejected) as e:
+            setup.confirm("01ABCDE", "111", other)
+        self.assertEqual(e.exception.code, "source_identity_mismatch")
+        no_year = page("01ABCDE", "Machine Learning", "111"); no_year["selected"][0]["text"] = "Machine Learning (01ABCDE)"
+        with self.assertRaises(Rejected) as e:
+            setup.confirm("01ABCDE", "111", no_year)
+        self.assertEqual(e.exception.code, "school_year_not_shown")
+
+    def test_config_update_accepts_the_proposal(self):
+        from coursesync.config_update import apply_config, plan_config
+        import test_m2 as fixtures
+        from unittest.mock import patch
+        real = fixtures.parse
+
+        def filled(raw):   # the fixture's example config with every school page number filled in, as a user's would be
+            cfg = real(raw)
+            for i, s in enumerate(cfg["sources"]):
+                if s["kind"] == "polito_course" and not str(s["teaching_assignment_id"]).isdecimal():
+                    s["teaching_assignment_id"] = str(900 + i)
+            return cfg
+        c = fixtures.CollectionCase("runTest")
+        with patch.object(fixtures, "parse", filled): c.setUp()
+        self.addCleanup(c.tearDown)
+        for name in ("sources.polito-2026-27.example.json", "mail.example.json"):
+            shutil.copyfile(ROOT / "config" / name, c.root / "config" / name)
+        result = setup.plan_setup(c.root, made_up_portal(), config="config/test.json", today=TODAY)
+        self.assertEqual(result["written"]["sources"], "config/sources.proposed.local.json")
+        plan = plan_config(c.l, result["written"]["sources"])
+        self.assertEqual(plan["refused"], []); self.assertEqual(len(plan["sources_added"]), 9)   # 4 pages + 5 mail sources
+        self.assertTrue(apply_config(c.l, plan)["applied"])
+
+    def test_link_to_last_years_page_is_left_out(self):
+        portal = made_up_portal()
+        portal.hrefs.append(link("01ABCDE", "110"))
+        portal.pages[("01ABCDE", "110")] = page("01ABCDE", "Machine Learning", "110", year="2025/26")
+        result = self.run_setup(portal)
+        reasons = {(x["code"], x.get("page")): x["reason"] for x in result["left_out"]}
+        self.assertEqual(reasons[("01ABCDE", "110")], "other_year (2025/26, not 2026/27)")
+        cfg = self.read("config/sources.local.json")
+        self.assertEqual([c["course_id"] for c in cfg["courses"] if "machine" in c["course_id"]], ["machine_learning"])   # no modules made up
+
+    def test_a_page_that_fails_does_not_make_modules(self):
+        portal = made_up_portal()
+        del portal.pages[("03KLMNO", "999")]   # the list's own number does not open; the link's does
+        self.run_setup(portal)
+        ethics = [c for c in self.read("config/sources.local.json")["courses"] if "ethics" in c["course_id"]]
+        self.assertEqual(ethics, [{"course_id": "data_ethics", "parent_course_id": None, "course_name": "Data Ethics", "teaching_unit": True}])
+
+    def test_unfilled_template_stops_with_a_reason(self):
+        shutil.copyfile(ROOT / "config/sources.polito-2026-27.example.json", self.root / "config/sources.local.json")
+        with self.assertRaises(Rejected) as e:
+            self.run_setup(made_up_portal())
+        self.assertEqual(e.exception.code, "config_has_placeholders")
+        with self.assertRaises(Rejected):
+            setup.plan_setup(self.root, made_up_portal(), timeout=0)
+
+    def test_no_teachers_no_mail_sources(self):
+        portal = made_up_portal()
+        for observed in portal.pages.values(): observed["teachers"] = []
+        result = self.run_setup(portal)
+        self.assertIsNone(result["written"]["mail"])
+        self.assertFalse([s for s in self.read("config/sources.local.json")["sources"] if s["kind"] == "polito_mail"])
+
+    def test_same_long_name_twice_still_fits_the_table(self):
+        name = "Laboratory of Geomatics for Architecture modeling"
+        portal = FakePortal([entry("01AAAAA", name, 1)], [], {("01AAAAA", "1"): page("01AAAAA", name, "1")})
+        self.run_setup(portal)
+        portal.rows.append(entry("01BBBBB", name, 2)); portal.pages[("01BBBBB", "2")] = page("01BBBBB", name, "2")
+        result = self.run_setup(portal)
+        proposed = self.read(result["written"]["sources"])
+        table = courses.build(proposed["courses"])
+        self.assertTrue(all(len(f) <= 40 for f in table.by_folder)); self.assertEqual(len(table.by_folder), 2)
+
+    def test_heading_parts(self):
+        self.assertEqual(setup.heading_parts("01PRYWG", "01PRYWG - Laboratory of Geomatics (JJ-JJ) (6 cfu)"), ("Laboratory of Geomatics", "JJ-JJ"))
+        self.assertEqual(setup.heading_parts("01WOSWG", "01WOSWG - City Studio C (Urban planning) (AA-ZZ) (14 cfu)"),
+                         ("City Studio C (Urban planning)", "AA-ZZ"))
+        self.assertEqual(setup.heading_parts("01TLWWG", "01TLWWG - Building physics-1 (6 cfu)"), ("Building physics-1", None))
+
+
+if __name__ == "__main__":
+    unittest.main()
