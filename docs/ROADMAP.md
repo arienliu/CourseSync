@@ -14,8 +14,8 @@ The project is built in small milestones. Each ends with something that really w
 | M2.5 | Clean up collection: official data folder, delete student uploads, fix policies, new-folder hold | ✅ Done (2026-10-20) |
 | M3 | Read files and write checked notes | ✅ Done (2026-10-20): 7 real files read and checked |
 | M4 | Course wiki, report and library | ✅ Done (2026-10-21): course pages, wiki Git + log, report, library, run-start/run-end; first real run |
-| M5 | One week of real manual runs → **MVP done** | ⏭️ Next |
-| M6 | Daily schedule | ⬜ |
+| M5 | One week of real manual runs → **MVP done** | ✅ Manual part done (2026-10-23, D43); the rest of the week ran on the schedule (M6). Not yet declared MVP done: that needs the user to accept the scheduled reports (TESTING F5) |
+| M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 
 ## M1 — Ledger and file import ✅
@@ -122,9 +122,9 @@ Learned on day 2:
 1. ✅ Run time: **09:00 every day** (Q1, D45 — user, 2026-10-23; daytime because the portal failed at night twice).
 2. ✅ A saved prompt for a Claude scheduled task: "run CourseSync" — task `coursesync-daily`, Auto mode, re-created in the new project folder on 2026-10-23 (D46). Set up again as `coursesync-daily-2` in the user's current Claude account on 2026-11-18, because scheduled tasks belong to one account (no run on 2026-11-17).
 3. Test: unattended run, locked screen, app restarted.
-   - ✅ **Unattended run** — started with "Run now" on 2026-10-23, no approval asked; closed `partial` (one Drive folder unreachable), reported honestly ([TESTING.md](TESTING.md) §3). Still to see: a start at 09:00 by itself.
+   - ✅ **Unattended run** — started with "Run now" on 2026-10-23, no approval asked; closed `partial` (one Drive folder unreachable), reported honestly ([TESTING.md](TESTING.md) §3). ✅ **Start by itself** — the app's run list (checked 2026-12-04) shows 14 runs of `coursesync-daily-2` from 2026-11-19 to 2026-12-03, most started at 09:06–09:07 local time, all finished.
    - **Locked screen** — dropped by the user for now ("later if needed").
-   - **App restarted** — not tested yet; a missed run should start when the app opens.
+   - ✅ **App restarted / a day skipped** — seen in the same list: no run on 2026-11-21, then one at 21:38 on 2026-11-22; late starts at 13:37 on 2026-11-25 and 13:07 on 2026-11-30 (the computer or app was not on at 09:00, and the missed run started when it came back). Not yet checked: that each of those reports compared with the last finished run, as M5 asks.
 4. ⬜ **Attended school run (D49, approved by the user 2026-10-25)** — a fallback when the unattended school check cannot get in (since 2026-10-24: PoliTo's expired certificate on `login.didattica.polito.it`). Goal: the user signs in once in a visible window, and the program checks all six school sources in that same window.
    1. ✅ (2026-10-25, 7 tests; 284 pass) Code: a `school-attended` command. One visible browser for the sign-in and all six sources. The sign-on address is used only here. Paused sources are resumed with the user's proof. Tests for the following:
       - the sign-in timeout;
