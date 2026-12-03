@@ -46,6 +46,17 @@ Each file has a stable numeric `key` (e.g. `34192953`); the name is only for dis
 - After that: no window. The login lasts about 90 days.
 - When the hidden check stops at the sign-in page, the program first tries once with a visible window of the same profile, which usually signs in by itself (D44; seen 2026-10-20 and 2026-10-23). Only if that fails are school sources marked "needs re-login" in the report; Drive keeps working.
 
+### 2.3 Finding a student's courses (M7 step 4, looked at 2026-12-03)
+
+Two read-only looks through the program's school window (the user signed in; nothing clicked, downloaded or submitted). Only page structure, call addresses and JSON field *names* were saved, in `validation/portal-look/` (out of Git). This is what `school-setup` (M7 step 5) will build on.
+
+- **Student home page.** `sviluppo.pagina_studente_2016.main` now opens the new student page `/pls/static/studente/#/` (a single-page app). Its *Carico Didattico – 2026/2027* box shows each course as name, then `<code> - <n> CFU - Corso <n> (<letters>)` (e.g. `Corso 3 (JJ-JJ)`), or `<code> - 3 Moduli - 14 CFU` for a course with modules. A course without sections shows no `Corso`/letters. The course-page links on that page are icons without text: `sviluppo.chiama_materia?cod_ins=<code>&incarico=<id>`, one per module.
+- **Its data call.** The page loads `GET sviluppo.studente.getStudentData` (JSON) with the browser's own sign-in: no password, token or API key. `data.carico.data[]` has one entry per course with the fields `name, shortcode, numcor, alfa, cfu, isModule, hasModules, id, teacherId, teacherName, year, url, teachingPeriod, category, enrollmentRole, isInPersonalStudyPlan, order, style, isOverBooking, previousEditions` (the same names as the official app's course list, plus `numcor` = section number, `alfa` = letters and `url`). **Still to confirm in step 5** (values were deliberately not saved): that `id` is the `incarico`, how modules are listed, what `url` and `year` hold.
+- **The same response also carries personal data** (`anagrafica` with the tax code, `career` with averages and credits, exams, timetable). The program must read only `carico` and never store the response.
+- **Course page.** Heading `<code> - <name> (<letters>) (<n> cfu)`; a module adds its name: `<code> - <course> (<module>) (AA-ZZ) (14 cfu)`. Below it `Docente: <name>`, linked to `sviluppo.scheda_pers_swas.show?m=<staff id>`, and the year dropdown with `to_inc` (as `school-check` already checks). Only the course's main teacher is shown; co-lecturers and tutors are in the public course guide (`gap.pkg_guide.viewGap`, §8.5).
+- `https://didattica.polito.it/` itself sends a signed-in browser to `www.polito.it`, outside the school hosts, so the program refuses it; not needed.
+- **The official app's interface (P2).** PoliTo publishes its specification ([polito/api-spec](https://github.com/polito/api-spec), app code EUPL-1.2): `GET /v2/courses` (same fields as above), `GET /courses/{id}` with `staff: [{role, id}]`, `GET /people/{id}`. But it signs in with `POST /auth/login` and the student's **username and password** (or a single-sign-on key) in exchange for a token, and the production address is not published (only a mock one). CourseSync never handles passwords (CLAUDE.md rule 5), and the portal's own call above gives the same course list inside the signed-in school window, so **P2 is not used** (to confirm with the user in step 5).
+
 ## 3. Google Drive
 
 The Studio C folder is shared "anyone with the link can view", so no login is needed.

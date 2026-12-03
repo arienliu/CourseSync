@@ -16,7 +16,7 @@ The project is built in small milestones. Each ends with something that really w
 | M4 | Course wiki, report and library | ✅ Done (2026-10-21): course pages, wiki Git + log, report, library, run-start/run-end; first real run |
 | M5 | One week of real manual runs → **MVP done** | ⏭️ Next |
 | M6 | Daily schedule | ⬜ |
-| M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | 🟡 Steps 0–3 done 2026-12-03 (course table and hand-in folders from the config, proved with a made-up course); step 4 next |
+| M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | 🟡 Steps 0–4 done 2026-12-03 (course table and hand-in folders from the config, proved with a made-up course; the portal looked at: the student page lists the courses); step 5 (`school-setup`) next |
 
 ## M1 — Ledger and file import ✅
 
