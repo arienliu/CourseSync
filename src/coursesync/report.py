@@ -44,7 +44,7 @@ def source_status(db, source, run_started, since, table=None):
     else:
         out.update(scan=None, change_verification=None, gaps=[], downloads_waiting=0)
     # D69: every paused download of the source, also one the latest check had no reason to look at again.
-    out["downloads_paused"] = len(paused_tasks(db, source["namespace"]))
+    out["downloads_paused"] = len(paused_tasks(db, source))
     counts = {"new": 0, "changed": 0, "removed": 0, "news": 0}
     if since:
         for seq, n in db.execute("""SELECT v.local_version_seq=1, count(*) FROM resource_versions v JOIN resources r ON r.resource_id=v.resource_id
@@ -86,14 +86,17 @@ def removed_since(db, since):
     return out
 
 
-def paused_tasks(db, namespace):
+def paused_tasks(db, source):
     """D69: the paused download task of each of a source's files (its current one), leaving out files the user or the
-    rules put out of scope (blocked files, purged student uploads)."""
-    return db.execute("""SELECT r.display_name, r.latest_saved_version_id, t.task_id FROM verification_tasks vt
+    rules put out of scope (blocked files, purged student uploads) — also a file blocked since the last check."""
+    from .folders import current_decisions
+    blocked = {k for k, d in current_decisions(db, source["source_id"]).items() if d.get("decision") == "block"}
+    rows = db.execute("""SELECT r.display_name, r.remote_resource_id, r.latest_saved_version_id, t.task_id FROM verification_tasks vt
         JOIN tasks t ON t.task_id=vt.task_id JOIN resources r ON r.resource_id=vt.resource_id
         WHERE r.source_namespace=? AND t.state='paused' AND coalesce((SELECT o.state FROM visibility_observations o
             WHERE o.resource_id=r.resource_id ORDER BY o.recorded_at DESC, o.rowid DESC LIMIT 1), '')!='out_of_scope'
-        ORDER BY r.display_name""", (namespace,)).fetchall()
+        ORDER BY r.display_name""", (source["namespace"],)).fetchall()
+    return [r for r in rows if r["remote_resource_id"] not in blocked]
 
 
 def paused_files(db, sources, table):
@@ -101,7 +104,7 @@ def paused_files(db, sources, table):
     whether the program tries again by itself ("retry": "next check") or a person must decide ("you")."""
     out = []
     for s in sources:
-        for row in paused_tasks(db, s["namespace"]):
+        for row in paused_tasks(db, s):
             last = db.execute(retry.LAST_ATTEMPT, (row["task_id"],)).fetchone()
             last = dict(last) if last else None
             sql, args = retry.retries_of(row["task_id"])

@@ -144,6 +144,20 @@ class ReportStatusCase(unittest.TestCase):
         db.execute("INSERT INTO visibility_observations VALUES('VO9',?,?,?,'out_of_scope','x','2026-10-20T12:00:00.000Z')", (source, res, check))
         self.assertEqual(self.status()["paused_files"], [])   # a file the user blocked is not reported
 
+    def test_a_file_blocked_since_the_last_check_is_not_reported(self):
+        # 2026-12-04: the user blocked a broken Drive copy of EX3_Layout.ai; the report must not ask about it again
+        # while waiting for the next Drive check to mark it out of scope.
+        from coursesync.folders import decide
+        db = self.c.l.db
+        task, remote, source = db.execute("""SELECT vt.task_id, r.remote_resource_id, s.source_id FROM verification_tasks vt
+            JOIN resources r ON r.resource_id=vt.resource_id JOIN sources s ON s.namespace=r.source_namespace LIMIT 1""").fetchone()
+        db.execute("UPDATE tasks SET state='paused', blocked_reason='resource' WHERE task_id=?", (task,))
+        self.assertEqual(len(self.status()["paused_files"]), 1)
+        decide(self.c.l, source, remote, "block", "user", "broken copy; its PDF twin is read")
+        r = self.status()
+        self.assertEqual(r["paused_files"], [])
+        self.assertEqual(next(s for s in r["sources"] if s["source_id"] == source)["downloads_paused"], 0)
+
     def write(self, name, text):
         p = self.reports / name; p.write_text(text, encoding="utf-8"); return f"data/reports/{name}"
 
