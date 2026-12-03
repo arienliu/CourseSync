@@ -1,0 +1,82 @@
+"""The outside programs CourseSync needs, and where to find them (docs/GETTING_STARTED.md step 2).
+
+- Poppler: `pdfinfo` counts a PDF's pages (the reading queue); `pdftoppm` turns a too-big PDF into pictures (prepare).
+- LibreOffice: `soffice` converts Word, PowerPoint and old Excel files (prepare).
+
+Each is looked for, in this order: its environment variable (COURSESYNC_PDFINFO, …), the system path, then the usual
+install folders (winget's Poppler folder, Program Files, and `D:\\Apps`, where the author keeps them). A missing tool
+stops the command with `tool_missing` and the install command; it is never recorded as a file that could not be read.
+`check-tools` lists what was found.
+"""
+import glob
+import os
+import shutil
+from functools import lru_cache
+from pathlib import Path
+from .common import Rejected
+
+POPPLER = "winget install --id oschwartz10612.Poppler --exact"
+LIBREOFFICE = "winget install --id TheDocumentFoundation.LibreOffice --exact"
+TOOLS = {
+    "pdfinfo": {"env": "COURSESYNC_PDFINFO", "exe": "pdfinfo.exe", "package": "Poppler", "install": POPPLER},
+    "pdftoppm": {"env": "COURSESYNC_PDFTOPPM", "exe": "pdftoppm.exe", "package": "Poppler", "install": POPPLER},
+    "soffice": {"env": "COURSESYNC_SOFFICE", "exe": "soffice.com", "package": "LibreOffice", "install": LIBREOFFICE},
+}
+
+
+def places(name):
+    """Glob patterns of the usual install folders, most likely first."""
+    exe = TOOLS[name]["exe"]
+    local = os.environ.get("LOCALAPPDATA", "")
+    program_files = [p for p in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"), r"C:\Program Files") if p]
+    if TOOLS[name]["package"] == "Poppler":
+        found = ([os.path.join(local, "Microsoft", "WinGet", "Links", exe),
+                  os.path.join(local, "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_*", "poppler-*", "Library", "bin", exe)]
+                 if local else [])
+        for pf in program_files:
+            found += [os.path.join(pf, "poppler*", "Library", "bin", exe), os.path.join(pf, "poppler*", "bin", exe)]
+        return found + [os.path.join(r"C:\poppler*", "Library", "bin", exe), os.path.join(r"D:\Apps\Poppler", "poppler-*", "Library", "bin", exe)]
+    return [os.path.join(pf, "LibreOffice", "program", exe) for pf in program_files] + [os.path.join(r"D:\Apps\LibreOffice", "program", exe)]
+
+
+@lru_cache(maxsize=None)
+def find(name):
+    """The tool's path, or None. A set environment variable must point to a file (no silent fallback)."""
+    spec = TOOLS[name]
+    chosen = os.environ.get(spec["env"])
+    if chosen:
+        if not Path(chosen).is_file():
+            raise Rejected("tool_missing", f"{spec['env']} is set to {chosen}, which does not exist")
+        return chosen
+    on_path = shutil.which(spec["exe"])
+    if on_path:
+        return on_path
+    for pattern in places(name):
+        hits = sorted(glob.glob(pattern), reverse=True)   # newest version folder first
+        if hits and Path(hits[0]).is_file():
+            return hits[0]
+    return None
+
+
+def require(name):
+    """The tool's path; if it is not installed, stop with the install command."""
+    path = find(name)
+    if path is None:
+        spec = TOOLS[name]
+        raise Rejected("tool_missing", f"{spec['package']} is not installed ({spec['exe']} not found). Install it with: "
+                                       f"{spec['install']} , open a new PowerShell window, then run check-tools")
+    return path
+
+
+def check_tools():
+    """CLI entry: which tools were found, and how to install the missing ones."""
+    find.cache_clear()
+    found, missing = {}, []
+    for name, spec in TOOLS.items():
+        try:
+            found[name] = find(name)
+        except Rejected as e:
+            found[name] = None; missing.append({"tool": name, "problem": e.detail}); continue
+        if found[name] is None:
+            missing.append({"tool": name, "package": spec["package"], "install": spec["install"]})
+    return {"ok": not missing, "found": found, "missing": missing}

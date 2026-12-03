@@ -26,13 +26,11 @@ from pathlib import Path
 from xml.etree import ElementTree
 from .common import Rejected, encoded, member_paths, now, uid
 from .storage import MAX_FILE, MAX_GENERATED, policy_for
-from .reading import PDFINFO
+from . import tools
 
 MANIFEST = "manifest.json"
-SOFFICE = os.environ.get("COURSESYNC_SOFFICE", r"D:\Apps\LibreOffice\program\soffice.com")
 LO_PROFILE = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CourseSync" / "libreoffice-profile"
 NEEDS_PREPARE = ("word", "powerpoint", "excel", "zip", "epub", "illustrator", "large-pdf")
-PDFTOPPM = os.environ.get("COURSESYNC_PDFTOPPM", str(Path(PDFINFO).with_name("pdftoppm.exe")))   # Poppler, next to pdfinfo
 PAGE_PIXELS = 2000   # long side of a page picture in a smaller copy of a large PDF
 PART_CHARS = 3000   # an EPUB has no fixed pages: about one printed page of text per part
 MAX_XML = 100 * 1024**2
@@ -90,7 +88,7 @@ def prepared(paths, digest, fmt, pages=None):
                 item["problem"] = m["problem"]
             elif m["format"] == "pdf":
                 try: item["pages"] = pages(paths.inside(m["open"]))
-                except Rejected as e: item["problem"] = e.code
+                except Rejected as e: item["problem"] = e.code + (": " + e.detail if e.code == "tool_missing" else "")
             else:
                 item["pages"] = 1
             members.append(item)
@@ -99,14 +97,14 @@ def prepared(paths, digest, fmt, pages=None):
     try:
         form["pages"] = manifest["units"] if fmt in ("excel", "epub") else pages(paths.inside(manifest["open"]))
     except Rejected as e:
-        return {"problem": "prepared copy: " + e.code}
+        return {"problem": "tool_missing: " + e.detail if e.code == "tool_missing" else "prepared copy: " + e.code}
     return form
 
 
 def pdftoppm(source, outdir):
     """Every page of a PDF as a JPEG picture (long side PAGE_PIXELS). Returns the pictures in page order."""
     try:
-        out = subprocess.run([PDFTOPPM, "-jpeg", "-jpegopt", "quality=85", "-scale-to", str(PAGE_PIXELS), str(source),
+        out = subprocess.run([tools.require("pdftoppm"), "-jpeg", "-jpegopt", "quality=85", "-scale-to", str(PAGE_PIXELS), str(source),
                               str(Path(outdir) / "page")], capture_output=True, timeout=900)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Rejected("pdftoppm_failed", type(e).__name__) from None
@@ -160,7 +158,7 @@ def pictures_pdf(pictures, out):
 def libreoffice(source, outdir, target="pdf"):
     """Convert one file with LibreOffice, headless, with CourseSync's own profile. Returns the new file."""
     LO_PROFILE.mkdir(parents=True, exist_ok=True)
-    args = [SOFFICE, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
+    args = [tools.require("soffice"), "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
             "-env:UserInstallation=" + LO_PROFILE.as_uri(), "--convert-to", target, "--outdir", str(outdir), str(source)]
     try:
         subprocess.run(args, capture_output=True, timeout=300)
@@ -540,6 +538,8 @@ def prepare_one(paths, item, convert=libreoffice, render=pdftoppm):
                 for p in work.glob("input*"):
                     p.unlink()   # the copy of the original is not kept
         except (Rejected, zipfile.BadZipFile, ElementTree.ParseError, KeyError, ValueError, IndexError, TypeError, AttributeError) as e:
+            if isinstance(e, Rejected) and e.code == "tool_missing":
+                raise   # a missing LibreOffice/Poppler is the computer's problem: never recorded as this file's
             code = e.code + (": " + e.detail if getattr(e, "detail", "") else "") if isinstance(e, Rejected) else type(e).__name__
             manifest.update(problem="could not prepare: " + code, open=None, extra=None, units=None, members=[])
             for p in list(work.iterdir()):
@@ -601,7 +601,10 @@ def prepare(root, limit=None, retry_problems=False, redo=(), convert=libreoffice
                 problems.append({"sha256": item["sha256"], "name": item["name"], "problem": "prepared copy damaged; not replaced automatically"}); continue
             old = paths.inside(f"data/prepared/{item['sha256']}")
             if item.get("redo") or (retry_problems and (old / MANIFEST).is_file() and load_manifest(paths, item["sha256"]).get("problem")):
-                if old.exists(): shutil.rmtree(old)
+                if old.exists():
+                    if convert is libreoffice:   # never delete a good prepared copy that this computer cannot rebuild
+                        tools.require("soffice"); tools.require("pdftoppm")
+                    shutil.rmtree(old)
             m = prepare_one(paths, item, convert)
             row = {"sha256": item["sha256"], "name": item["name"], "format": item["format"]}
             if m["problem"]: problems.append({**row, "problem": m["problem"]})

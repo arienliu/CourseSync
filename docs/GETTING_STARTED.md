@@ -14,6 +14,7 @@ This guide takes you from nothing to your first CourseSync run. It was written f
 | [Google Chrome](https://www.google.com/chrome/) | Used to sign in to the school portal | The program opens its own separate Chrome profile; your normal Chrome is never touched |
 | [Python](https://www.python.org/downloads/windows/) 3.12 or newer | Runs the program | Tested with 3.14. In the installer, tick **"Add python.exe to PATH"** |
 | [Git](https://git-scm.com/download/win) | Downloads the code and lets you update it later | |
+| Poppler and LibreOffice | Poppler counts the pages of PDFs; LibreOffice opens Word and PowerPoint files | Free; installed in [step 2](#2-install-the-program) with one command each |
 | Your PoliTo account | To see your course pages | Only your own account, signed in by you |
 | [Claude Code](https://claude.com/claude-code) with a paid Claude plan | Reads the files and writes the wiki and report | Without it, CourseSync still downloads and archives everything, but nothing gets read or summarised. See [§8](#8-what-reading-costs) |
 | [Obsidian](https://obsidian.md) (optional) | A nice way to browse the wiki and files | |
@@ -47,6 +48,24 @@ py -m venv .venv
 ```
 
 Do **not** run `playwright install`: CourseSync uses the Chrome you already have.
+
+Install the two free tools CourseSync uses to open course files: **Poppler** (counts the pages of PDFs) and **LibreOffice** (converts Word and PowerPoint files). `winget` is Windows' own installer; answer `Y` if it asks you to accept the source's terms.
+
+```powershell
+winget install --id oschwartz10612.Poppler --exact
+```
+
+```powershell
+winget install --id TheDocumentFoundation.LibreOffice --exact
+```
+
+Then **open a new PowerShell window** in the `CourseSync` folder (so it sees the new programs) and check that both are found:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
+```
+
+It should say `"ok": true`. If a tool is listed under `missing`, its install command is shown next to it. If you installed a tool somewhere unusual, set its path in an environment variable instead: `COURSESYNC_PDFINFO` and `COURSESYNC_PDFTOPPM` (Poppler's `pdfinfo.exe` and `pdftoppm.exe`) or `COURSESYNC_SOFFICE` (LibreOffice's `soffice.com`). Without these tools, reading stops with `tool_missing` and tells you what to install.
 
 Check that everything works by running the automated tests (about one minute):
 
@@ -159,6 +178,8 @@ git pull
 ```powershell
 .\.venv\Scripts\python.exe scripts/validate_m2.py
 ```
+
+After an update, also run `check-tools` (step 2). If you used CourseSync before Poppler and LibreOffice were part of this guide, some Word or PowerPoint files may be marked "could not prepare": once both tools are found, ask Claude to run `prepare --retry-problems`.
 
 Problems or ideas: open an issue on [GitHub](https://github.com/arienliu/CourseSync/issues). Describe what you ran and the `reason_code` it printed. Never paste course material, e-mails, cookies or personal data.
 

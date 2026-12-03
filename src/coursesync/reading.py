@@ -4,15 +4,13 @@ Lists every readable file content (policy `read`, not purged, latest version of 
 complete, valid note yet, most important first, with the pages the next reader helper should read.
 Read status comes only from the notes (D24). This module reads the ledger and the disk; it changes nothing.
 """
-import os
 import re
 import subprocess
 import unicodedata
 from pathlib import Path
 from .common import Paths, Rejected
-from . import courses, wiki
+from . import courses, tools, wiki
 
-PDFINFO = os.environ.get("COURSESYNC_PDFINFO", r"D:\Apps\Poppler\poppler-25.07.0\Library\bin\pdfinfo.exe")
 # Material first seen on or after this day is "new" and goes before the backlog (R16).
 BACKLOG_BEFORE = "2026-10-21"
 FORMATS = {"pdf": "pdf", "png": "image", "jpg": "image", "jpeg": "image", "txt": "text", "md": "text", "csv": "text",
@@ -58,7 +56,7 @@ def slug(name):
 def pdf_pages(path):
     """Exact page count with Poppler's pdfinfo (it only reads the file)."""
     try:
-        out = subprocess.run([PDFINFO, str(path)], capture_output=True, text=True, errors="replace", timeout=60)
+        out = subprocess.run([tools.require("pdfinfo"), str(path)], capture_output=True, text=True, errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Rejected("pdfinfo_failed", type(e).__name__) from None
     m = re.search(r"^Pages:\s+(\d+)\s*$", out.stdout, re.M)
@@ -126,7 +124,7 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
             item["problem"] = "unsupported format"
         elif fmt == "pdf":
             try: item["pages"] = pages(paths.inside(item["original"]))
-            except Rejected as e: item["problem"] = e.code + (": " + e.detail if e.detail else "")
+            except Rejected as e: item["problem"] = e.code + (": " + e.detail if e.detail else "")   # tool_missing: see split_tool_missing
         elif fmt in ("image", "text"):
             item["pages"] = 1
         else:
@@ -193,6 +191,13 @@ def queue(contents, states, folders=None):
     return items, done, problems
 
 
+def split_tool_missing(problems):
+    """(problems of the files themselves, the missing-tool message or None). A missing Poppler or LibreOffice is the
+    computer's problem: it is never reported as a file that could not be read (tools.py)."""
+    tool = [p["problem"] for p in problems if p["problem"].startswith("tool_missing")]
+    return [p for p in problems if not p["problem"].startswith("tool_missing")], (tool[0].split(": ", 1)[-1] if tool else None)
+
+
 def reading_queue(root, limit=20, pages=pdf_pages):
     """CLI entry: the queue and its totals. Read-only."""
     from .ledger import Ledger
@@ -205,6 +210,9 @@ def reading_queue(root, limit=20, pages=pdf_pages):
     finally:
         ledger.close()
     items, done, problems = queue(contents, note_states(paths, contents, folders), folders)
+    problems, tool = split_tool_missing(problems)
+    if tool:
+        raise Rejected("tool_missing", tool)   # stop: reading needs it (GETTING_STARTED step 2)
     waiting_pages = sum(i["pages"] - (i["read_pages"][0] - 1) for i in items)
     return {"contents": done + len(items) + len(problems), "done": done, "waiting": len(items), "pages_waiting": waiting_pages,
             "problems": problems, "items": items if limit is None else items[:limit]}

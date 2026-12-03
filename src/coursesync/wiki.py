@@ -141,7 +141,7 @@ def check_text(text, name, folder, known, folders=None):
     else:
         pages = int(header["pages"])
         if content and content.get("pages") is None:
-            errors.append("the page count of this content is unknown (run `prepare` first)")
+            errors.append(UNKNOWN_PAGES)
         elif content and content["pages"] != pages:
             errors.append(f"pages is {pages} but the file has {content['pages']}")
     if header.get("course") and header["course"] != folder:
@@ -185,6 +185,9 @@ def check_text(text, name, folder, known, folders=None):
         errors.append("Summary: a complete note needs a summary")
     return {"sha256": digest or None, "status": status, "pages": pages, "covered_to": covered_to,
             "valid": not errors, "complete": not errors and status == "complete", "errors": errors}
+
+
+UNKNOWN_PAGES = "the page count of this content is unknown (run `prepare` first)"
 
 
 def check_note(path, known, folders=None):
@@ -294,9 +297,19 @@ def wiki_check(root, pages=None, write=True, now=None, details=False):
         ledger.close()
     COURSES = table.folders
     results = check_all(paths, contents, COURSES)
+    # Poppler/LibreOffice missing (tools.py): page counts of those contents cannot be checked. Their notes are not judged
+    # (neither invalid nor counted as read) and no generated file is rewritten, so nothing is dropped from the indexes.
+    blocked = {d for d, c in contents.items() if str(c.get("problem", "")).startswith("tool_missing")}
+    unchecked = []
+    for r in results:
+        if r["sha256"] in blocked:
+            r["errors"] = [e for e in r["errors"] if e != UNKNOWN_PAGES]
+            if not r["errors"]: unchecked.append(r["path"])
+    write = write and not blocked
     checked = course_pages.check_pages(paths, results, announcements, now=now, write=write, table=table)
     states = {r["sha256"]: r for r in results if r["valid"]}
     items, done, problems = reading.queue(contents, states, COURSES)
+    problems, tool_missing = reading.split_tool_missing(problems)
     rows, written = {}, []
     for course in COURSES:
         notes = [r for r in results if r["valid"] and r["course"] == course]
@@ -310,8 +323,8 @@ def wiki_check(root, pages=None, write=True, now=None, details=False):
         written.append("data/wiki/INDEX.md")
     stray = [paths.rel(p) for p in paths.inside("data/wiki").glob("*") if p.is_dir() and p.name not in COURSES and not p.name.startswith(".")] \
         if paths.inside("data/wiki").is_dir() else []
-    invalid = [{"path": r["path"], "errors": r["errors"]} for r in results if not r["valid"]]
-    return {"ok": not invalid and not stray and not checked["invalid"], "notes": len(results), "complete": sum(1 for r in results if r["complete"]),
+    invalid = [{"path": r["path"], "errors": r["errors"]} for r in results if not r["valid"] and r["path"] not in unchecked]
+    return {"ok": not invalid and not stray and not checked["invalid"] and not tool_missing, "tool_missing": tool_missing, "unchecked_notes": len(unchecked), "notes": len(results), "complete": sum(1 for r in results if r["complete"]),
             "partial": sum(1 for r in results if r["valid"] and not r["complete"]), "invalid": invalid,
             "unknown_folders": stray, "contents_read": done, "contents_waiting": len(items),
             "could_not_read": problems, "indexes_written": written + checked["tables_written"],

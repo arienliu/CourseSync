@@ -166,7 +166,8 @@ def report_status(root, since=None, now=None, pdf_pages=None):
                  "news_waiting": check["news_waiting"], "lint": check["lint"], "conflicts": check["conflicts"],
                  "notes_added_this_run": notes_added,
                  "partial_notes": [{"path": n["path"], "covered_to": n["covered_to"], "pages": n["pages"]} for n in check["partial_notes"]]},
-        "backlog": {"read": check["contents_read"], "waiting": check["contents_waiting"], "could_not_read": check["could_not_read"]},
+        "backlog": {"read": check["contents_read"], "waiting": check["contents_waiting"], "could_not_read": check["could_not_read"],
+                    "tool_missing": check["tool_missing"]},
         "coming_up": coming_up(check["assignments"], moment.date()),
         "unclear_open": [{"course": c, "id": r["id"], "task": r["task"], "due": " / ".join(r["due"]) or "not stated"}
                          for c, rows in check["assignments"].items() for r in rows if r["status"].startswith("unclear")],

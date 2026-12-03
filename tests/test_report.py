@@ -48,7 +48,7 @@ class ReportStatusCase(unittest.TestCase):
         self.assertEqual(r["report_file"], "data/reports/2026-10-21_0845.md")
         drive = next(s for s in r["sources"] if s["name"] == "Studio C Drive")
         self.assertFalse(drive["checked_in_this_run"]); self.assertFalse(drive["no_updates_earned"])
-        self.assertEqual(r["backlog"], {"read": 0, "waiting": 3, "could_not_read": []})
+        self.assertEqual(r["backlog"], {"read": 0, "waiting": 3, "could_not_read": [], "tool_missing": None})
 
     def test_changes_since_a_time(self):
         self.q.write_note("brief", note(sha=self.q.sha["brief"]), "aud")

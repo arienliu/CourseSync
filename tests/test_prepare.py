@@ -127,8 +127,9 @@ class PrepareCase(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["document.pdf", "manifest.json"])   # pictures not kept
         pdf = (folder / "document.pdf").read_bytes()
         self.assertTrue(pdf.startswith(b"%PDF-1.4")); self.assertIn(b"/Count 2", pdf); self.assertIn(b"/Width 300 /Height 200", pdf)
-        from coursesync.reading import PDFINFO, pdf_pages
-        if Path(PDFINFO).is_file():
+        from coursesync.reading import pdf_pages
+        from coursesync.tools import find
+        if find("pdfinfo"):
             self.assertEqual(pdf_pages(folder / "document.pdf"), 2)   # Poppler opens the hand-written PDF
 
     def test_powerpoint_notes_follow_slide_order(self):
@@ -188,6 +189,10 @@ class PrepareCase(unittest.TestCase):
             again = prep.prepare(self.root, redo=[item["sha256"][:8]], convert=fake_convert)
             self.assertEqual(len(again["prepared"]), 1); self.assertIn(b'"units":2', manifest.read_bytes())
             with self.assertRaises(Rejected): prep.prepare(self.root, redo=["abc"], convert=fake_convert)
+            def no_tool(name): raise Rejected("tool_missing", "LibreOffice is not installed")
+            with patch("coursesync.tools.require", no_tool), self.assertRaises(Rejected) as e:
+                prep.prepare(self.root, redo=[item["sha256"][:8]])   # the real converter, missing on this computer
+            self.assertEqual(e.exception.code, "tool_missing"); self.assertTrue(manifest.is_file())   # the good copy is kept
 
     def test_damaged_prepared_copy_is_not_trusted(self):
         item = self.original(workbook(), ".xlsx", "book.xlsx", "excel")

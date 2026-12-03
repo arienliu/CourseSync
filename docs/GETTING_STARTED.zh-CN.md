@@ -14,6 +14,7 @@
 | [Google Chrome](https://www.google.com/chrome/) | 用来登录学校门户网站 | 程序会打开一个独立的 Chrome 配置文件，不会碰你平时用的 Chrome |
 | [Python](https://www.python.org/downloads/windows/) 3.12 或更新版本 | 运行程序 | 已在 3.14 上测试。安装时勾选 **"Add python.exe to PATH"** |
 | [Git](https://git-scm.com/download/win) | 下载代码，之后也用它更新 | |
+| Poppler 和 LibreOffice | Poppler 用来统计 PDF 的页数；LibreOffice 用来打开 Word 和 PowerPoint 文件 | 免费；在[第 2 步](#2-安装程序)中各用一条命令安装 |
 | 你的 PoliTo 账号 | 用来查看你的课程页面 | 只用你自己的账号，由你本人登录 |
 | [Claude Code](https://claude.com/claude-code)，以及付费的 Claude 套餐 | 阅读文件、写 wiki 和报告 | 没有它，CourseSync 仍会下载并归档所有文件，但不会有任何阅读或总结。见 [§8](#8-阅读的成本) |
 | [Obsidian](https://obsidian.md)（可选） | 方便浏览 wiki 和文件 | |
@@ -47,6 +48,24 @@ py -m venv .venv
 ```
 
 **不要**运行 `playwright install`：CourseSync 用的是你电脑上已经装好的 Chrome。
+
+安装 CourseSync 打开课程文件要用的两个免费工具：**Poppler**（统计 PDF 的页数）和 **LibreOffice**（转换 Word 和 PowerPoint 文件）。`winget` 是 Windows 自带的安装工具；如果它要求你接受来源条款，输入 `Y`。
+
+```powershell
+winget install --id oschwartz10612.Poppler --exact
+```
+
+```powershell
+winget install --id TheDocumentFoundation.LibreOffice --exact
+```
+
+然后在 `CourseSync` 文件夹中**打开一个新的 PowerShell 窗口**（这样它才能找到新装的程序），检查两个工具是否都能找到：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
+```
+
+结果应该显示 `"ok": true`。如果某个工具出现在 `missing` 下面，旁边会给出它的安装命令。如果你把工具装在了不常见的位置，可以用环境变量指定路径：`COURSESYNC_PDFINFO` 和 `COURSESYNC_PDFTOPPM`（Poppler 的 `pdfinfo.exe` 和 `pdftoppm.exe`），或 `COURSESYNC_SOFFICE`（LibreOffice 的 `soffice.com`）。没有这两个工具时，阅读会以 `tool_missing` 停下，并告诉你要安装什么。
 
 运行自动化测试，确认一切正常（大约一分钟）：
 
@@ -159,6 +178,8 @@ git pull
 ```powershell
 .\.venv\Scripts\python.exe scripts/validate_m2.py
 ```
+
+更新之后，也运行一次 `check-tools`（第 2 步）。如果你在本指南加入 Poppler 和 LibreOffice 之前就用过 CourseSync，有些 Word 或 PowerPoint 文件可能被标记为"could not prepare"：两个工具都能找到之后，让 Claude 运行 `prepare --retry-problems`。
 
 遇到问题或有想法：请在 [GitHub](https://github.com/arienliu/CourseSync/issues) 上开一个 issue，写清楚你运行了什么命令、它输出的 `reason_code` 是什么。永远不要贴课程资料、邮件、cookie 或个人信息。
 

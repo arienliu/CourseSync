@@ -100,6 +100,7 @@ def main():
     folders.add_argument("--reason")
     clean = sub.add_parser("clean-staging", help="Delete temporary download copies that are already archived; dry run unless --apply")
     clean.add_argument("--apply", action="store_true", help="Actually delete (default: only show what would be deleted)")
+    sub.add_parser("check-tools", help="Check that Poppler and LibreOffice are installed and found (read-only)")
     rq = sub.add_parser("reading-queue", help="Readable file contents without a complete, valid note, most important first (read-only)")
     rq.add_argument("--limit", type=int, default=20, help="How many items to list (0 = all)")
     prep = sub.add_parser("prepare", help="Make readable copies of Word, PowerPoint, Excel and ZIP files in data/prepared/ (originals untouched)")
@@ -153,6 +154,9 @@ def main():
             from .folders import drive_folders
             if args.decide and not (args.folder and args.by and args.reason): raise Rejected("decision_needs_folder_by_and_reason")
             result = drive_folders(root, args.source, args.folder, args.decide, args.by, args.reason)
+        elif args.command == "check-tools":
+            from .tools import check_tools
+            result = check_tools()
         elif args.command == "reading-queue":
             from .reading import reading_queue
             result = reading_queue(root, limit=args.limit or None)
@@ -226,7 +230,9 @@ def main():
                     return
         print(encoded(result).decode())
     except Rejected as e:
-        print(encoded({"ok": False, "reason_code": e.code}).decode())
+        shown = {"ok": False, "reason_code": e.code}
+        if e.code == "tool_missing": shown["detail"] = e.detail   # the install command (tools.py); other details stay hidden
+        print(encoded(shown).decode())
         sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError) as e:
         print('{"ok":false,"reason_code":"storage_or_contract_error"}')
