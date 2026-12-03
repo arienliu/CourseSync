@@ -13,12 +13,9 @@ import stat
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from .common import Paths, Rejected, sha
-from . import reading, wiki
+from . import courses, reading
 
 OLD = "_old_and_removed"
-DRIVE = "Studio C Drive"
-SHORT = {"geomatics": "Geomatics", "physics": "Physics", "aud": "AUD", "up": "UP", "statistics": "Statistics",
-         "history": "History", "studio-c": "Studio C"}
 EXTENSION = {"application/pdf": ".pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx"}
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 PART_MAX, PATH_MAX = 60, 180   # characters per name and per path inside data/library (full paths stay < 240)
@@ -55,6 +52,7 @@ def plan(db):
 
     state: 'current' (latest version, still online), 'old' (an earlier version) or 'removed' (no longer seen online)."""
     where = reading.placements(db)
+    table = courses.of(db)
     last = {r["resource_id"]: r["state"] for r in db.execute("""SELECT resource_id, state FROM (SELECT resource_id, state,
         ROW_NUMBER() OVER (PARTITION BY resource_id ORDER BY recorded_at DESC, observation_id DESC) n FROM visibility_observations) WHERE n=1""")}
     rows = db.execute("""SELECT v.version_id, v.resource_id, v.local_version_seq, v.content_sha256, v.media_type, v.recorded_at,
@@ -69,9 +67,10 @@ def plan(db):
     for row in rows:
         place = where.get(row["resource_id"], {"folder": "", "name": row["display_name"]})
         name = file_name(place["name"] or row["display_name"], row["media_type"])
-        course = reading.course_for(row["course_id"], place["folder"], name)
-        top = DRIVE if row["kind"] == "google_drive_folder" else wiki.NAMES[course][0]
-        label = DRIVE if row["kind"] == "google_drive_folder" else SHORT[course]
+        course = reading.course_for(row["course_id"], place["folder"], name, table)
+        drive = table.drive_name(row["course_id"]) if row["kind"] == "google_drive_folder" else None
+        top = drive or table.title(course)
+        label = clean(drive or table.label(course))
         stem, ext = os.path.splitext(clean(name))
         if row["version_id"] != row["latest_saved_version_id"]:
             replaced = min(t for t in later[row["resource_id"]] if t > row["recorded_at"])

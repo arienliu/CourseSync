@@ -10,13 +10,9 @@ import subprocess
 import unicodedata
 from pathlib import Path
 from .common import Paths, Rejected
-from . import wiki
+from . import courses, wiki
 
 PDFINFO = os.environ.get("COURSESYNC_PDFINFO", r"D:\Apps\Poppler\poppler-25.07.0\Library\bin\pdfinfo.exe")
-WIKI_COURSE = {"geomatics": "geomatics", "building_physics_1": "physics", "studio_c_aud": "aud", "studio_c_up": "up",
-               "studio_c_statistics": "statistics", "history_early_modern_architecture": "history", "studio_c": "studio-c"}
-# The Studio C Drive folder mixes the three Studio C courses; folder and file names tell them apart.
-DRIVE_HINTS = {"AUD": "aud", "PSM": "statistics", "UP": "up"}
 # Material first seen on or after this day is "new" and goes before the backlog (R16).
 BACKLOG_BEFORE = "2026-10-21"
 FORMATS = {"pdf": "pdf", "png": "image", "jpg": "image", "jpeg": "image", "txt": "text", "md": "text", "csv": "text",
@@ -43,15 +39,9 @@ def tier(folder, name):
     return 3
 
 
-def course_for(course_id, folder, name):
-    course = WIKI_COURSE.get(course_id)
-    if course is None:
-        raise Rejected("unknown_course", course_id)
-    if course == "studio-c":
-        tokens = set(re.split(r"[^A-Za-z0-9]+", folder + "/" + name))
-        for token, hinted in DRIVE_HINTS.items():
-            if token in tokens: return hinted
-    return course
+def course_for(course_id, folder, name, table=None):
+    """The wiki folder of a file (courses.py). A shared course's material goes to the part its names point to."""
+    return (table or courses.DEFAULT).course_for(course_id, folder, name)
 
 
 def file_format(name, media_type):
@@ -103,18 +93,19 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
     Excel or ZIP file, or None if it has not been prepared yet.
     """
     where = placements(ledger.db)
+    table = courses.of(ledger.db)
+    order = {c: i for i, c in enumerate(table.folders)}
     rows = ledger.db.execute("""SELECT v.content_sha256 AS sha256, v.media_type, v.recorded_at, r.resource_id, r.display_name,
             a.path, s.kind AS source_kind, s.course_id, r.latest_saved_version_id=v.version_id AS latest
         FROM resource_versions v JOIN resources r ON r.resource_id=v.resource_id
         JOIN artifacts a ON a.artifact_id=v.original_ref JOIN sources s ON s.namespace=r.source_namespace
         WHERE v.processing_policy='read' AND v.version_id NOT IN (SELECT version_id FROM purges)
             AND (r.latest_saved_version_id=v.version_id OR ?)""", (1 if old else 0,)).fetchall()
-    order = {c: i for i, c in enumerate(wiki.COURSES)}
     contents = {}
     for row in rows:
         place = where.get(row["resource_id"], {"folder": "", "name": row["display_name"]})
         name = place["name"] or row["display_name"]
-        here = {"course": course_for(row["course_id"], place["folder"], name), "tier": tier(place["folder"], name), "name": name,
+        here = {"course": course_for(row["course_id"], place["folder"], name, table), "tier": tier(place["folder"], name), "name": name,
                 "source": {"google_drive_folder": "Drive", "polito_mail": "E-mail"}.get(row["source_kind"], "School") + " · " + "/".join(x for x in (place["folder"], name) if x)}
         item = contents.setdefault(row["sha256"], {"sha256": row["sha256"], "format": file_format(name, row["media_type"]),
                                                    "original": row["path"], "first_seen": row["recorded_at"][:10], "places": [], "old": True})
@@ -159,11 +150,11 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
     return result
 
 
-def note_states(paths, contents):
+def note_states(paths, contents, folders=None):
     """sha256 -> best note found for it: {'path', 'complete', 'valid', 'covered_to', 'errors'}."""
     states, rank = {}, lambda s: (s["complete"], s["valid"], s["covered_to"])
     for p in wiki.note_files(paths.inside("data/wiki")):
-        result = wiki.check_note(p, contents)
+        result = wiki.check_note(p, contents, folders)
         digest = result["sha256"]
         if digest in contents:
             state = {**result, "path": paths.rel(p)}
@@ -172,7 +163,7 @@ def note_states(paths, contents):
     return states
 
 
-def queue(contents, states):
+def queue(contents, states, folders=None):
     """Order the contents that still need reading. Returns (items, done, problems)."""
     items, done, problems = [], 0, []
     for digest, c in contents.items():
@@ -196,9 +187,9 @@ def queue(contents, states):
         if state == "invalid": item["errors"] = note["errors"]
         items.append(item)
     started = {"invalid": 0, "partial": 1, "waiting": 2}
-    order = {c: i for i, c in enumerate(wiki.COURSES)}
+    order = {c: i for i, c in enumerate(folders or courses.DEFAULT.folders)}
     # A new reference book (tier 4) waits with the backlog: a whole book must not take a daily run's reading budget.
-    items.sort(key=lambda i: (started[i["state"]], i["first_seen"] < BACKLOG_BEFORE or i["tier"] == 4, i["tier"], i["pages"], order[i["course"]], i["name"]))
+    items.sort(key=lambda i: (started[i["state"]], i["first_seen"] < BACKLOG_BEFORE or i["tier"] == 4, i["tier"], i["pages"], order.get(i["course"], len(order)), i["name"]))
     return items, done, problems
 
 
@@ -210,9 +201,10 @@ def reading_queue(root, limit=20, pages=pdf_pages):
     ledger = Ledger(root)
     try:
         contents = catalog(ledger, paths, pages, prepared)
+        folders = courses.of(ledger.db).folders
     finally:
         ledger.close()
-    items, done, problems = queue(contents, note_states(paths, contents))
+    items, done, problems = queue(contents, note_states(paths, contents, folders), folders)
     waiting_pages = sum(i["pages"] - (i["read_pages"][0] - 1) for i in items)
     return {"contents": done + len(items) + len(problems), "done": done, "waiting": len(items), "pages_waiting": waiting_pages,
             "problems": problems, "items": items if limit is None else items[:limit]}

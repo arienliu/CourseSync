@@ -10,23 +10,24 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from .common import Paths, Rejected, timestamp
-from . import pages, reading, wiki
+from . import courses, pages, wiki
 
 WINDOW = 14   # days of "Coming up"
 REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}\.md$")
-SOURCE_NAMES = {"google_drive_folder": "Studio C Drive"}
 
 
 def local(value):
     return timestamp(value).astimezone().strftime("%Y-%m-%d %H:%M") if value else None
 
 
-def source_status(db, source, run_started, since):
+def source_status(db, source, run_started, since, table=None):
     """One source: was it checked in this run, how completely, and what changed since `since`."""
     check = db.execute("SELECT * FROM source_checks WHERE source_id=? ORDER BY observed_from DESC LIMIT 1", (source["source_id"],)).fetchone()
-    course = reading.WIKI_COURSE[source["course_id"]]
+    table = table or courses.of(db)
+    course = table.folder(source["course_id"])
     out = {"source_id": source["source_id"], "course": course,
-           "name": SOURCE_NAMES.get(source["kind"], wiki.NAMES[course][0] + (" — e-mail" if source["kind"] == "polito_mail" else "")),
+           "name": table.drive_name(source["course_id"]) if source["kind"] == "google_drive_folder"
+           else table.title(course) + (" — e-mail" if source["kind"] == "polito_mail" else ""),
            "paused_reason": source["paused_reason"],
            "last_check": local(check["observed_from"]) if check else None,
            "checked_in_this_run": bool(check and run_started and check["observed_from"] >= run_started)}
@@ -121,8 +122,9 @@ def report_status(root, since=None, now=None, pdf_pages=None):
     ledger = Ledger(root)
     try:
         db = ledger.db
+        table = courses.of(db)
         window = run and run.get("window_from", run["started_at"])   # a take-over also counts the abandoned run's checks
-        sources = [source_status(db, s, window, since) for s in db.execute("SELECT * FROM sources ORDER BY rowid")]
+        sources = [source_status(db, s, window, since, table) for s in db.execute("SELECT * FROM sources ORDER BY rowid")]
         held_items = [{**h, "source_id": s["source_id"]} for s in db.execute("SELECT source_id FROM sources WHERE kind='google_drive_folder'")
                       for h in held(db, s["source_id"])]
         library = {e["version_id"]: e for e in library_plan(db)}
@@ -144,7 +146,7 @@ def report_status(root, since=None, now=None, pdf_pages=None):
     finally:
         ledger.close()
     written = set()
-    for course in wiki.COURSES:
+    for course in table.folders:
         p = paths.inside(f"data/wiki/{course}/news.md")
         if p.is_file():
             written |= pages.anchors_of(p, {})

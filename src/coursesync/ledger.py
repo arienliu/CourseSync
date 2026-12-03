@@ -155,6 +155,8 @@ class Ledger:
             raise Rejected("unsupported_m1_layout")
         for c in cfg["courses"]:
             text(c["course_id"]); text(c["course_name"])
+        from .courses import build
+        build(cfg["courses"])   # wiki folders and prefixes unique and well-formed (M7, courses.py)
         for s in cfg["sources"]:
             if s.get("enabled") is not False:
                 raise Rejected("m1_requires_disabled_configuration")

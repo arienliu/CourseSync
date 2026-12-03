@@ -19,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from coursesync import wiki  # noqa: E402
+from coursesync import courses, wiki  # noqa: E402
+from coursesync.ledger import Ledger  # noqa: E402
 
 
 def normal(text):
@@ -47,7 +48,7 @@ def fact_found(fact, lines):
     return None
 
 
-def check(answer, notes):
+def check(answer, notes, folders=None):
     hits = [p for p in notes if p.name.endswith(f"--{answer['sha256'][:8]}.md")]
     if len(hits) != 1:
         return {"file": answer["file"], "note": None, "found": 0, "facts": len(answer["facts"]), "problems": [f"{len(hits)} notes found"]}
@@ -55,7 +56,7 @@ def check(answer, notes):
     lines = text.splitlines()
     problems = []
     folder = hits[0].parent.parent.name
-    result = wiki.check_text(text, hits[0].name, folder, {answer["sha256"]: {"pages": wiki.split_note(text)[0].get("pages") and int(wiki.split_note(text)[0]["pages"])}})
+    result = wiki.check_text(text, hits[0].name, folder, {answer["sha256"]: {"pages": wiki.split_note(text)[0].get("pages") and int(wiki.split_note(text)[0]["pages"])}}, folders)
     if not result["complete"]:
         problems.append("note is not complete and valid: " + "; ".join(result["errors"][:3]))
     found = 0
@@ -72,7 +73,12 @@ def check(answer, notes):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     notes = wiki.note_files(ROOT / "data/wiki")
-    results = [check(json.loads(p.read_text(encoding="utf-8")), notes) for p in sorted((ROOT / "validation/known-answers").glob("*.json"))]
+    ledger = Ledger(ROOT)
+    try:
+        folders = courses.of(ledger.db).folders   # the registered course table (M7)
+    finally:
+        ledger.close()
+    results = [check(json.loads(p.read_text(encoding="utf-8")), notes, folders) for p in sorted((ROOT / "validation/known-answers").glob("*.json"))]
     for r in results:
         print(f"{r['found']}/{r['facts']}  {r['file']}  ->  {r['note']}")
         for problem in r["problems"]:
