@@ -22,7 +22,7 @@
 
 请选择普通本地磁盘上一个**路径很短**的文件夹，**不要**放在 OneDrive、Google Drive 或 Dropbox 里。CourseSync 会拒绝超过 240 个字符的文件路径，而它自己的文件名很长，所以项目文件夹的路径最好不超过约 30 个字符（`D:\CourseSync` 最理想）。同步工具还会把它用到的硬链接和目录联接（junction）弄坏。
 
-打开 PowerShell 的方法：在文件资源管理器中打开 `D:\`（或 `C:\`），在空白处右键，选择**在终端中打开**（Open in Terminal）。如果你刚装好 Git 或 Python，请打开一个新窗口，这样它才能找到它们。然后运行：
+打开 PowerShell 的方法：在文件资源管理器中打开 `D:\`（或 `C:\`），在空白处右键，选择**在终端中打开**（Open in Terminal）；Windows 10 上请按住 Shift 再右键，选择**在此处打开 PowerShell 窗口**。如果你刚装好 Git 或 Python，请打开一个新窗口，这样它才能找到它们。然后运行：
 
 ```powershell
 git clone https://github.com/arienliu/CourseSync.git

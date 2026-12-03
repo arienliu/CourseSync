@@ -22,7 +22,7 @@ This guide takes you from nothing to your first CourseSync run. It was written f
 
 Pick a folder on a normal local drive with a **short path**, **not** inside OneDrive, Google Drive or Dropbox. CourseSync refuses file paths over 240 characters, and its own file names are long, so keep the project folder's path under about 30 characters (`D:\CourseSync` is ideal). Sync tools also break the hard links and junctions it uses.
 
-To open PowerShell there: in File Explorer open `D:\` (or `C:\`), right-click an empty area and choose **Open in Terminal**. If you have just installed Git or Python, open a new window so it finds them. Then run:
+To open PowerShell there: in File Explorer open `D:\` (or `C:\`), right-click an empty area and choose **Open in Terminal** (on Windows 10: hold Shift, right-click, and choose **Open PowerShell window here**). If you have just installed Git or Python, open a new window so it finds them. Then run:
 
 ```powershell
 git clone https://github.com/arienliu/CourseSync.git
