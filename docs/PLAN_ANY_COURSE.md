@@ -84,6 +84,11 @@ It also writes `config/mail.local.json` with each course's teaching staff. It ne
 **Step 6 — Docs.**
 
 - `GETTING_STARTED` (both languages): step 3 becomes "run `school-setup`", and manual editing becomes the fallback.
+- `README.md` and `README.zh-CN.md` (user, 2026-12-03: wait until M7 is done, not before):
+  - the opening speaks to any PoliTo student, any major;
+  - the quick start is `school-setup`;
+  - "What you need" says Windows only for now and a paid Claude plan per user;
+  - the stale status section (from 2026-10-21) is refreshed.
 - `WIKI.md`: the course folders and prefixes now come from the config.
 - `DAILY_RUN`, `ARCHITECTURE`, `SOURCES`: updated to match.
 - `DECISIONS.md`: new decisions for the config course table, the blocked-folder setting and `school-setup`.
