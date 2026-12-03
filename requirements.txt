@@ -1,0 +1,2 @@
+# School collection uses installed Google Chrome; do not run playwright install.
+playwright==1.64.0

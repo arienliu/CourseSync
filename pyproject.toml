@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coursesync"
+version = "0.2.0"
+description = "Local CourseSync ledger and explicit manual source collection (M2)"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["playwright==1.64.0"]
+
+[project.scripts]
+coursesync = "coursesync.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+coursesync = ["schema.sql", "migrations/*.sql"]

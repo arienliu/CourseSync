@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "source_id": "polito_student_mail",
+  "mailbox_url": "https://mail.studenti.polito.it/?_task=mail&_mbox=INBOX",
+  "collect_from": "2026-11-05",
+  "sender_domain": "polito.it",
+  "catch_up": {"from": "2026-09-01", "basis": "why these older mails are added", "mails": [{"uid": "13", "key": "0123456789abcdef"}]},
+  "teachers": [
+    {"first": "Firstname", "last": "Lastname", "course_id": "geomatics", "basis": "where the name was found"}
+  ]
+}

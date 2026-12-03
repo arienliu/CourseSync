@@ -1,0 +1,163 @@
+# CourseSync — Roadmap
+
+Version 2.0 · 2026-10-20 · Rewritten around [VISION.md](VISION.md).
+
+The project is built in small milestones. Each ends with something that really works and is tested, and lists **what you will learn** — this is a first project, so understanding *why* matters as much as getting it done.
+
+## Status at a glance
+
+| Milestone | What | Status |
+| --- | --- | --- |
+| M0 | Setup and design documents | ✅ Done (docs rewritten around VISION.md on 2026-10-20) |
+| M1 | Ledger (database) and safe file import | ✅ Done (Codex, 2026-10-19) |
+| M2 | Collect from all 7 sources | ✅ Done: school 348/348; Drive 29 files + 7 Google exports (`GROUPS` blocked by the user) |
+| M2.5 | Clean up collection: official data folder, delete student uploads, fix policies, new-folder hold | ✅ Done (2026-10-20) |
+| M3 | Read files and write checked notes | ✅ Done (2026-10-20): 7 real files read and checked |
+| M4 | Course wiki, report and library | ✅ Done (2026-10-21): course pages, wiki Git + log, report, library, run-start/run-end; first real run |
+| M5 | One week of real manual runs → **MVP done** | ⏭️ Next |
+| M6 | Daily schedule | ⬜ |
+
+## M1 — Ledger and file import ✅
+
+SQLite database with migrations and backups, safe archiving (checksum, size, never overwrite), versions, run lock. 77 automated tests.
+
+**You learn:** what a database is; checksums (SHA-256); why "never overwrite" matters; what a test is.
+
+## M2 — Collection 🟡
+
+School collector with the dedicated Chrome profile (Playwright), Drive public-folder collector, manifests, HEAD checks with 7-day re-check, exclusions, save-only policy. 148 automated tests. Real result: ~4 GB archived.
+
+**You learn:** HTTP (GET/HEAD), JSON, how websites remember a login, why we don't trust names or dates.
+
+## M2.5 — Clean up collection ⏭️
+
+Already done: Codex's code committed (181b410), tests pass under Claude (148), English docs, `CLAUDE.md`, `VISION.md`.
+
+1. ✅ **Make the data folder official** (2026-10-20). Ledger backed up with SQLite's backup method; all 794 stored paths confirmed relative; `data/m2-live/Lcd732…/data/*` moved into `data/`; empty ledger kept as `state.empty-before-promotion.sqlite3`. Verified: integrity `ok`, `query` shows 469 versions, all 469 originals' SHA-256 match (3.81 GiB), 148 tests pass.
+2. ✅ **Block `Studio C` and delete its 92 student files** (2026-10-20). Block list in code (`BLOCKED_DRIVE_FOLDERS`); schema v3 adds the `purges` table (database-only backup before upgrading); `purge-student-uploads` built with 13 tests; 92 originals + 92 staging copies deleted and verified; a real Drive check afterwards skipped `Studio C` and completed ([SOURCES.md §3.3](SOURCES.md#33-deleting-student-uploads-downloaded-by-mistake)).
+3. ✅ **Fix wrong file policies** (2026-10-20). One shared rule `policy_for(name)` (was copy-pasted in 3 places); TIF, `*~` backups, `.lst`, `.fmp` → save-only; `revise-policies` command; 6 tests; 19 real records revised (now 232 readable, 145 save-only) ([SOURCES.md §6](SOURCES.md#6-file-policies)).
+4. ✅ **Safe config changes, new-folder hold and decisions** (2026-10-20). `config-update` accepts settings changes and refuses identity changes (D29). New top-level Drive folders and batches of ≥ 10 new files are held; `drive-folders` lists them and records decisions in the new `folder_decisions` table, schema v4 (D30). 15 new tests; a real Drive check afterwards held nothing and completed ([SOURCES.md §3.2](SOURCES.md#32-new-folders-and-student-uploads)).
+5. ✅ **Export the Google-native docs** (2026-10-20). Public export links work without login; one repeatable format per type (Docs/Slides → PDF, Sheets → Excel); a narrow address rule for Google's export servers; a single file can be blocked; 7 exported, `GROUPS` blocked by the user. Also fixed: an old listing from before a folder was blocked no longer rejects later downloads (regression test). 7 new tests ([SOURCES.md §3.4](SOURCES.md#34-google-docs-sheets-and-slides-exports)).
+6. ✅ **Clean up temporary copies** (2026-10-20). New `clean-staging` command: deletes a staging copy only if an archived original with the same SHA-256 re-verifies and its attempt is finished. With the user's OK: 393 copies (3.77 GiB) deleted; all 384 originals re-verified. It now runs at the end of every run (DAILY_RUN step 11).
+7. ✅ **Remove Codex-only leftovers** (2026-10-20). Removed `scripts/m2_session.py` (old hand-fed browser workflow, replaced by D7) and `scripts/validate_m1.py` (`validate_m2.py` runs all tests). Kept, because they are used or useful: `data/exchange/` (the program's request/receipt audit trail), the CLI `session` command (generic way to submit operations such as `resume_task`), `probe_school_chrome.py` (for M6), `smoke_m1.py` (real-file smoke test).
+
+**You learn:** backups, database migrations, why you test before and after a change, safe deletion.
+
+## M3 — Read and write notes ✅
+
+1. ✅ `reading-queue` (2026-10-20) — readable contents without a complete, valid note, in priority order (D33), with page counts (`pdfinfo`) and the next 40-page part. Read-only. Real data: 217 contents, 185 waiting (≈ 3,670 pages), 32 need `prepare`. Announcements wait for M4 (D34).
+2. ✅ `prepare` (2026-10-20) — Word/PowerPoint → PDF (LibreOffice, headless, own profile) plus speaker notes/comments; Excel → one line per row with cell addresses (standard library, macros never run); ZIP → readable members only, nested ZIPs too. Built in a work folder, finished by `manifest.json`; `--redo` rebuilds one content. Real data: 32 prepared in 15 s, no problems (4 Word/PowerPoint, 4 Excel, 28 ZIPs → 1 distinct legend PDF; 20 ZIPs hold only GIS data).
+3. ✅ The **reader helper** (2026-10-20): the `course-reader` sub-agent ([.claude/agents/course-reader.md](../.claude/agents/course-reader.md)) can only read files and write its note; rules and the checker's list in [WIKI.md §2](WIKI.md#2-the-file-note); files > 40 pages in parts (`partial` → `complete`).
+4. ✅ `wiki-check` (2026-10-20) for notes: header fields, known SHA-256, real page count, page coverage 1…N, page references, deadline quotes, real dates, `partial` vs `complete`, one note per content ([WIKI.md §2.3](WIKI.md#23-what-wiki-check-enforces)); rebuilds `INDEX.md` and `<course>/index.md` only when they change; exit code 1 if a note fails.
+5. ✅ **Known-answer tests** (2026-10-20): 6 real files (History exercise brief, UP practicalities slides with dates, Geomatics rules with a blank page, a scanned Wittkower chapter, a Statistics Excel workbook, a handwritten Physics image). 45 facts written down by Claude *before* any helper ran (`validation/known-answers/`, not in Git); `scripts/check_known_answers.py` compares. Result: **45/45 found, all 6 notes pass `wiki-check`**, no invented deadline, made-up phone numbers left out. `wiki-check` caught one real ambiguity (a book's printed page "p. 41" vs PDF pages) → new rule `book p. N` ([WIKI.md §2.2](WIKI.md#22-rules-for-notes)).
+6. ✅ **Measured** (2026-10-20) — see [TESTING.md §4](TESTING.md#4-reading-speed-m3-measurement); a 46-page lecture read in two parts (1–40, 41–46) went `partial` → `complete` as designed (D23 confirmed). Backlog batch size set (Q4 → D35): after new material, up to **300 pages or 20 helpers per run**.
+
+**First batch in the wiki:** 7 notes, all valid (6 known-answer files + the 46-page UP Lecture 2). 187 contents (~3,600 pages) wait in the queue.
+
+**Still open after M3:** the `course-reader` sub-agent definition only loads in a *new* session — in this session the helpers were general helpers told to follow it with only Read/Write/Edit (one helper once used a search tool on WIKI.md, harmless). The first run in a new session should use `course-reader` itself, whose tool limit is enforced; check it there. A deadline written only inside an image (TESTING D2) and an instruction aimed at the reader (D8) did not occur in these files.
+
+**You learn:** file formats, checking an AI's output instead of trusting it, designing a data format, sub-agents and context limits.
+
+## M4 — Wiki, report and library ✅
+
+1. ✅ **Course pages** (2026-10-21) — `pages.py`: `wiki-check` now checks `assignments.md`, `news.md`, `exam.md` and `topics.md` (source link on every fact, links and anchors, `p. N` within the cited note, assignment IDs, `Due`/`Was` lines, news entries against the stored announcement versions) and **generates the assignments table** with a computed status: open / passed / unclear / conflict, plus "changed" (D37). `news-queue` lists announcements without an entry (anchor `a<number>-<sha8>`, D40). Real data: 28 pages written by Claude from the 27 notes and the 24 announcements (16 assignments), all valid on the first check, no lint warnings ([WIKI.md §3](WIKI.md#3-course-pages)).
+2. ✅ **Wiki history and log** (2026-10-21) — `runs.py`: `data/wiki/` has its own local Git repository (explicit `--git-dir`, refuses if a remote appears; never pushed); `wiki-commit`; `run-end` appends one entry to `log.md` and commits. Indexes now link each course's pages.
+3. ✅ **Report** (2026-10-21) — `report.py`: `report-status` (JSON facts: per-source check state and an earned "no updates", new/changed/removed files with library and note links, announcements, held Drive items, wiki state, backlog, next 14 days incl. days without a year, flagged); `report-publish` checks the report's links and copies it byte for byte to `LATEST.md` ([WIKI.md §5](WIKI.md#5-the-daily-report)).
+4. ✅ **Library** (2026-10-21) — `library.py`: `library-build` makes read-only NTFS hard links by course and online folder, `_old_and_removed` for old versions and removed files, stable short names for over-long paths, never deletes a file it did not make; `purge-student-uploads` now removes library links and the read-only flag first (D39). Real data: 384 links, **172 KB** extra on disk; a second build changes nothing ([ARCHITECTURE.md §3.3](ARCHITECTURE.md#33-the-library)).
+5. ✅ **Lint** — mechanical checks are in `wiki-check` (errors: broken links, bad pages; warnings: pages not written, lecture notes missing from `topics.md`, partial notes, stray files); Claude's weekly contradiction check is a step in [DAILY_RUN.md §2.1](DAILY_RUN.md#21-the-commands-in-order).
+6. ✅ **`run-start` / `run-end`** and the full procedure ([DAILY_RUN.md §2.1](DAILY_RUN.md#21-the-commands-in-order)); one run at a time through `data/runs/active.json` (D38).
+
+**First real run** (2026-10-21 01:36–01:41, `RUN384e952e…`): all 6 school pages and the Drive folder checked, lists complete, nothing new or changed, nothing held; no new material to read (the backlog batch was skipped on purpose — this session built M4); 36 Drive files re-downloaded (Drive files without a checksum are re-downloaded every run), all unchanged, their staging copies cleaned; library rebuilt; first report published as `data/reports/LATEST.md`; `log.md` entry and wiki commit written. 266 tests pass.
+
+**Still open after M4 (for M5):**
+- School sources almost never *earn* "no updates": between 7-day byte re-checks their verification is `partial` by design (only HEAD values are compared). The report says "list complete; bytes re-checked on a 7-day rotation" instead. Decide in M5 whether HEAD + rotation should count as enough.
+- The first report could not compare with an earlier run, so it shows the starting point, not changes. From the second run on, *By course* lists only what is new.
+- Check with the user that year-less dates in *Coming up* ("Mon 10-26 (year not stated)") read well.
+
+**You learn:** turning data into a useful view, generated vs hand-written files, idempotency (running twice gives the same result), hard links.
+
+## M5 — One week of real use → MVP ✅ (manual part, D43)
+
+**Status 2026-10-23:** the manual runs (days 1–3, plus a catch-up) and the stopped-halfway test are done; 8 real bugs were found and fixed along the way. Still to see during the M6 week: a skipped day, a new top-level Drive folder (a new *sub*folder, `EXERCISE_3_AUD`, was collected correctly on 2026-10-22), the visible sign-in retry (D44) on the real portal, and the Geomatics exam type (user will confirm). The MVP is done when that week's reports are correct (TESTING F5).
+
+**Day 1 — 2026-10-21 08:45–09:17 (`RUN92f82ce8…`), completed.** The first run with an earlier run to compare with. All 7 sources checked, nothing new online; backlog batch of 20 files / 118 pages read (47 / 194 now); new facts from old files: the Statistics exam format (first found), AUD-4 (Exercise 2 site model) and PSM-3 (two graded Statistics group assignments). Report `data/reports/2026-10-21_0916.md` is `LATEST.md` (local only). Details: [TESTING.md §3](TESTING.md#3-real-world-validation-log), [§4.2](TESTING.md#42-second-backlog-batch-m5-day-1).
+
+Learned on day 1:
+- *By course* with `since` set works: no online change was claimed; backlog facts were shown under a clear "read for the first time" line.
+- "No updates" was earned by AUD (announcements only) and the Drive (every file re-downloaded every run — the M4 notes called this a "7-day rotation"; that applies only to school files). The 5 school pages with files stay `partial` → **open question for the user** (below).
+- Two notes needed a one-line fix after `wiki-check`; the rules behind them are now in `course-reader.md`.
+- Three exports of one AUD template were read three times (~140k tokens). A near-duplicate rule could save this — later, with the user's OK.
+- Tool tips: in this environment a Bash `cd` moves the session's working folder (use absolute paths); PowerShell output piped into Python can start with a BOM.
+
+**Decided (user, 2026-10-21) — D42:** school files with unchanged HEAD values (size, Last-Modified, ETag) count as checked, with full byte checks every 7 days, so school pages can earn "no updates". At the same time, new announcements and removed files now block "no updates" (they did not before). On day 1's real data the new rule earns "no updates" for all 7 sources (5 by HEAD, 2 by bytes).
+
+**Day 2 — 2026-10-22 01:21–01:56 (`RUN368da29e…`), partial.** The PoliTo portal refused connections all night (other sites worked), so the 6 school pages were "not checked"; the Drive was checked (no updates). The run continued as DAILY_RUN §4 says and the report said so — an unplanned real test of "a source could not be checked". Backlog: 18 files / 297 pages (64 / 194 read). The reading found dates you did not have: AUD Exercise 3 due 2026-10-28, Studio C mid-term 2026-11-11 and pre-final 2026-12-16, Physics voluntary mid-terms (first 2026-11-12), the History sketchbook; and a conflict: **History's exam is oral** in the course rules, written in VISION (asked the user).
+
+Learned on day 2:
+- Night runs can hit portal maintenance → choose a daytime run time in M6 (Q1).
+- `report-status` calls a failed attempt `checked_in_this_run: true`; "no updates" is still refused, but the field name misleads — small fix to consider.
+- `wiki-check` right after a helper can see a half-written note; wait until the note has not changed for 20 s.
+- Near-duplicates again (three booklet copies, ~315k tokens).
+
+**Day 2b — catch-up run 2026-10-22 16:52–17:12 (`RUN1e7e9f5b…`), completed.** After the portal came back, the user chose a short catch-up run (no backlog). It found and fixed two real bugs, each with a test: (1) the night outage had **paused** all school pages (classed "capability") — an unreachable portal is now temporary, and `school-check --resume-reviewed` resumes a reviewed pause; (2) the first **new Drive files** since M2 (AUD Lecture 2, in a new `EXERCISE_3_AUD` folder) were wrongly marked "removed online" by old checks re-reconciled after a download — fixed. The new lecture confirms AUD Exercise 3 for 2026-10-28. D42 worked on real data: 5 school pages earned "no updates" by unchanged HEAD values.
+
+**Plan shortened (user, 2026-10-22) — D43:** a few manual runs plus the four unusual tests, then M6; the scheduled runs finish the week of real use (VISION 33).
+
+1. ✅ Manual "run CourseSync": day 1 ✅; day 2 (2026-10-22) 🟡 partial (portal down) + catch-up ✅; day 3 (2026-10-23) ✅ with the "stopped halfway" test.
+
+**Day 3 — 2026-10-23 00:58–01:38, completed after a take-over.** Stop test passed (see TESTING F4). Two run bugs found and fixed: yesterday's new items were reported again (`since` now = previous run's end) and a take-over did not count the abandoned run's checks (`window_from`). The "login expired" was really the hidden browser failing to finish a sign-in that the visible window finishes by itself → fix proposed to the user. Geomatics exam: course rules say written test + report, VISION says oral → asked the user.
+2. Check each report against the real sites; fix what breaks.
+3. Test unusual conditions once each:
+   - **A day skipped** — done in the M6 week: one day without a scheduled run (computer off or task paused); the next run must compare with the last run and catch up.
+   - ✅ **A run stopped halfway** — stopped during reading on 2026-10-23; the next run continued from what really finished.
+   - **Login expired** — cannot be caused safely by Claude (rule 5: no touching the login profile). Already seen once for real on 2026-10-20 (collection side, before the report existed); automated tests cover the pause (`test_school.py`) and, in general, that a source not checked in the run never earns "no updates" (`test_report.py`). If it happens during the week, check the report; the user may also choose to test it on purpose.
+   - **New Drive folder** — only the teachers can create one. Holding is covered by automated tests (`test_folders.py`); if one appears during the week, check that it is held and you are asked.
+4. Then M6. The scheduled runs count as the rest of the week: Claude checks each scheduled report; when the week has passed with correct reports, the MVP is done ([TESTING.md](TESTING.md) F5).
+
+**You learn:** debugging real-world failures, logs.
+
+## M6 — Daily schedule ⬜
+
+1. ✅ Run time: **09:00 every day** (Q1, D45 — user, 2026-10-23; daytime because the portal failed at night twice).
+2. ✅ A saved prompt for a Claude scheduled task: "run CourseSync" — task `coursesync-daily`, Auto mode, re-created in the new project folder on 2026-10-23 (D46). Set up again as `coursesync-daily-2` in the user's current Claude account on 2026-11-18, because scheduled tasks belong to one account (no run on 2026-11-17).
+3. Test: unattended run, locked screen, app restarted.
+   - ✅ **Unattended run** — started with "Run now" on 2026-10-23, no approval asked; closed `partial` (one Drive folder unreachable), reported honestly ([TESTING.md](TESTING.md) §3). Still to see: a start at 09:00 by itself.
+   - **Locked screen** — dropped by the user for now ("later if needed").
+   - **App restarted** — not tested yet; a missed run should start when the app opens.
+4. ⬜ **Attended school run (D49, approved by the user 2026-10-25)** — a fallback when the unattended school check cannot get in (since 2026-10-24: PoliTo's expired certificate on `login.didattica.polito.it`). Goal: the user signs in once in a visible window, and the program checks all six school sources in that same window.
+   1. ✅ (2026-10-25, 7 tests; 284 pass) Code: a `school-attended` command. One visible browser for the sign-in and all six sources. The sign-on address is used only here. Paused sources are resumed with the user's proof. Tests for the following:
+      - the sign-in timeout;
+      - a sign-in page in the middle of the run;
+      - resuming only the run's own sources;
+      - one browser window for every source.
+   2. ✅ (2026-10-25; the "School needs you" line is in WIKI §5.2) Docs: DAILY_RUN gets a "run CourseSync, I'm here" variant of step 2, a new "School needs you" row in §4 and the command in §2.1; the scheduled prompt gets the report line.
+   3. ✅ (2026-10-25, "run CourseSync, I'm here") The user signed in. All six school pages were checked in one window, all six resumed, no warnings; the report listed the new Geomatics announcement ([TESTING.md](TESTING.md) §3). No file was due, so no download went through this route yet. Real test, while the certificate is still expired: the user runs it and signs in. Expected: the six sources are checked, the downloads are verified and paused sources are resumed. The next report lists what was found.
+   - Still to confirm on the first day a school file is due: whether file downloads on `didattica.polito.it` also open without the expired server. The incognito test only showed the course pages.
+
+## Extras after the MVP
+
+- ✅ Obsidian vault `data/vault/` for reading the library, reports and wiki in one place (D50, 2026-10-27).
+- ✅ My work folder `data/my-work/` for my own and my group's assignment work (D51, 2026-10-28). Course files linked from each `STATUS.md`, files copied into `drafts/` when the user starts editing them (D53). Maybe later: assignment status in the report (Vision F), a `_done/` folder per course.
+- ✅ **E-mail source `mail-check`** (D56, user 2026-11-05; plan in [SOURCES.md §8](SOURCES.md#8-e-mail-d56)). ✅ Read-only access test (2026-11-05): the dedicated profile reaches the inbox with no password. Next:
+  1. ✅ (2026-11-05) Teacher list `config/mail.local.json`: the 6 course-page teachers plus Studio C co-teachers and assistants and a Geomatics contact (user: "include all"); shape in `config/mail.example.json`.
+  2. ✅ (2026-11-05) Read-flag test: one unread teacher mail fetched as raw source (`_action=viewsource`, 200, 5.8 MB) was still unread afterwards.
+  3. ✅ (2026-11-05) Code `mail-check` (design A, user: full integration): 7 mail sources added with `config-update`; 13 tests, 299 pass.
+  4. ✅ (2026-11-05) First real run: 1 teacher mail (Studio C) with its attachment; news entry written; step 3 of [DAILY_RUN.md](DAILY_RUN.md) runs `mail-check`. EPUB made readable the same day (D58).
+
+## Later (only if needed)
+
+- Drive API key for exact checksums and maybe the uploader (Q5).
+- Running 2–3 reader helpers at once.
+- Removing database tables the new design doesn't use (with the user's OK).
+- A search tool for the wiki if it grows far beyond its current size.
+
+## How we work on each step
+
+1. Agree on the goal of the step (one or two sentences).
+2. Write or change the code in small pieces.
+3. Run the tests; add tests for new behaviour.
+4. Try it on real data where it makes sense.
+5. Commit to Git with a clear message.
+6. Update the docs if anything changed.
+
+I (Claude) explain each step as we go. Ask "why?" any time — that is the point.

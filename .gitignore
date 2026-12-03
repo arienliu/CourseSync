@@ -1,0 +1,31 @@
+# Local course files, extracted content, state, reports and validation evidence
+/data/
+/validation/
+/config/*.local.json
+/secrets/
+/browser-profiles/
+
+# Local Python environment and caches
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
+
+# Credentials and temporary output
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.part
+*.crdownload
+
+# OS metadata
+.DS_Store
+Thumbs.db

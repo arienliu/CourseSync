@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "configuration_status": "design_draft_not_executable",
+  "runtime": {
+    "orchestrator": "codex_desktop",
+    "browser": "connected_chrome",
+    "timezone": "Europe/Berlin",
+    "daily_time": null,
+    "schedule_enabled": false
+  },
+  "paths": {
+    "data_directory": "data",
+    "state_database": "data/state.sqlite3",
+    "staging_directory": "data/staging",
+    "originals_directory": "data/originals",
+    "reading_directory": "data/notes",
+    "reports_directory": "data/reports",
+    "extracted_directory": "data/extracted",
+    "exchange_directory": "data/exchange",
+    "indexes_directory": "data/indexes",
+    "logs_directory": "data/logs"
+  },
+  "import": {
+    "initial_files": "all_in_configured_scope",
+    "initial_reading": "batched_full_document_reading",
+    "historical_news": "baseline_and_related_context",
+    "historical_news_digest": false
+  },
+  "updates": {
+    "same_resource_file_policy": "retain_versions",
+    "weak_version_signal_policy": "reacquire_sha256_with_school_head_rotation_exception",
+    "delete_local_on_source_deletion": false,
+    "automatic_missed_run_catchup": false,
+    "school_content_recheck_days": 7,
+    "policy_ref": "docs/INTERFACE_DESIGN.md#5.2"
+  },
+  "reading": {
+    "execution_provider": "codex_workflow",
+    "rules_version": "draft-v1",
+    "coverage": "format_manifest_by_processing_policy",
+    "special_format_policy": "read_or_save_only_per_storage_matrix",
+    "processing_policy_ref": "docs/STORAGE_DESIGN.md#4.1",
+    "reference_material_priority": "low_priority_history"
+  },
+  "sources": [
+    {
+      "source_id": "example_geomatics",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "geomatics",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "Laboratory of Geomatics for Architecture Modeling",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_building_physics_1",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "building_physics_1",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "Building Physics 1",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_studio_c_aud",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "studio_c_aud",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "Architectural and Urban Design",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_studio_c_up",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "studio_c_up",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "Urban Planning",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_studio_c_statistics",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "studio_c_statistics",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "Probability and Statistics",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_history_early_modern_architecture",
+      "kind": "polito_course",
+      "enabled": false,
+      "course_id": "history_early_modern_architecture",
+      "course_code": "REPLACE_WITH_COURSE_CODE",
+      "course_name": "History of Early Modern Architecture",
+      "academic_year": "REPLACE_WITH_ACADEMIC_YEAR",
+      "course_entry_url": "REPLACE_WITH_OBSERVED_COURSE_ENTRY_URL",
+      "teaching_assignment_id": "REPLACE_WITH_OBSERVED_ID",
+      "sections": [
+        "news",
+        "material"
+      ],
+      "course_mapping_status": "needs_configuration"
+    },
+    {
+      "source_id": "example_drive_studio_c",
+      "kind": "google_drive_folder",
+      "enabled": false,
+      "course_id": "studio_c",
+      "course_name": "City and Territory Studio C",
+      "academic_year": null,
+      "folder_id": "REPLACE_WITH_FOLDER_ID",
+      "folder_url": "REPLACE_WITH_FOLDER_URL",
+      "folder_label": "REPLACE_WITH_OBSERVED_FOLDER_LABEL",
+      "recursive": true,
+      "course_mapping_status": "needs_configuration",
+      "observed_sample_cover_label": null,
+      "shortcut_policy": "record_deduplicate_and_validate_scope",
+      "excluded_subtrees": [
+        {
+          "relative_path": "02_Deliveries",
+          "folder_id": null,
+          "descendants": "exclude",
+          "resolution_status": "resolve_and_persist_id_before_descending",
+          "on_ambiguity": "block_affected_traversal"
+        }
+      ],
+      "scope_status": "exclusion_id_pending_resolution"
+    }
+  ],
+  "output": {
+    "mode": "local_markdown",
+    "report_when_no_updates": true,
+    "latest_file": "data/reports/LATEST.md",
+    "immutable_report_name": "yyyy-MM-dd_HHmmss_<report_id>.md",
+    "latest_confirmation_policy": "import_before_replace",
+    "auth_failure_alert": "report_front_and_current_chat",
+    "push_enabled": false
+  },
+  "collection": {
+    "school": "versioned_browser_script_json_and_head",
+    "drive_preferred": "drive_api_v3",
+    "drive_fallback": "deterministic_public_folder_view",
+    "drive_access_status": "not_verified_in_codex",
+    "google_api_key_env": "COURSESYNC_GOOGLE_API_KEY",
+    "google_oauth_credentials_ref": null,
+    "credential_readiness": "not_checked",
+    "exclude_student_submissions": true
+  },
+  "temporary_files": {
+    "preferred_location": "data/staging/<attempt_id>",
+    "project_private_cleanup": "after_archive_and_ledger_verification",
+    "external_downloads_cleanup": "disabled",
+    "manual_import_source_cleanup": "disabled",
+    "policy_ref": "docs/STORAGE_DESIGN.md#4.4"
+  },
+  "courses": [
+    {
+      "course_id": "geomatics",
+      "parent_course_id": null,
+      "course_name": "Laboratory of Geomatics for Architecture Modeling",
+      "teaching_unit": true
+    },
+    {
+      "course_id": "building_physics_1",
+      "parent_course_id": null,
+      "course_name": "Building Physics 1",
+      "teaching_unit": true
+    },
+    {
+      "course_id": "studio_c",
+      "parent_course_id": null,
+      "course_name": "City and Territory Studio C",
+      "teaching_unit": false
+    },
+    {
+      "course_id": "studio_c_aud",
+      "parent_course_id": "studio_c",
+      "course_name": "Architectural and Urban Design",
+      "teaching_unit": true
+    },
+    {
+      "course_id": "studio_c_up",
+      "parent_course_id": "studio_c",
+      "course_name": "Urban Planning",
+      "teaching_unit": true
+    },
+    {
+      "course_id": "studio_c_statistics",
+      "parent_course_id": "studio_c",
+      "course_name": "Probability and Statistics",
+      "teaching_unit": true
+    },
+    {
+      "course_id": "history_early_modern_architecture",
+      "parent_course_id": null,
+      "course_name": "History of Early Modern Architecture",
+      "teaching_unit": true
+    }
+  ]
+}
