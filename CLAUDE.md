@@ -47,7 +47,8 @@ Run the tests before and after every code change. A change is not done until tes
 ## Git
 
 - Commit after each finished, tested step, with a clear message. Don't push anywhere unless the user asks.
-- On a user's own copy (a clone of the public repository), commit only when the user asks, so `git pull` keeps working.
+- On a user's own copy (a clone of the public repository), commit only when the user asks, so `git pull` keeps working. The exception is the author's development copy (the repository owner develops CourseSync there): commit after each step as above.
+- In the author's copy, the local branch `private-history` holds the old private history (real names and IDs). Never push it, merge it or copy files from it into `main`.
 - Before committing, check `git status` for anything that should be ignored.
 
 ## When something is blocked
