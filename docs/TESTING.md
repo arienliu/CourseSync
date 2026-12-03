@@ -86,7 +86,7 @@ The MVP column marks checks that must pass before the MVP is done ([PRD §7](PRD
 | F2 | A second run cannot start while one is active | R26 | ✓ | ✅ automated (mutex per command; `run-start` per run) |
 | F3 | After a skipped day, the next run catches up | R26 | ✓ | ⬜ |
 | F4 | A run stopped halfway is continued by the next run | R26 | ✓ | ✅ real test 2026-10-23 (stopped during reading; take-over; nothing lost or repeated) |
-| F5 | One week of real use with correct reports | All | ✓ | 🟡 manual part done (days 1–3, 2026-10-21 to 10-23; D43); the scheduled runs of M6 finish the week |
+| F5 | One week of real use with correct reports | All | ✓ | ✅ manual part (days 1–3, 2026-10-21 to 10-23; D43), then the scheduled runs of M6 (2026-11-19 to 12-03); accepted by the user 2026-12-04 ([ROADMAP](ROADMAP.md) M5, M6 step 3) |
 | F6 | The scheduled run starts by itself with nobody watching | R25 | | 🟡 rehearsal passed once (V01); first real 09:00 start (2026-10-23) stopped waiting for an approval; the re-created task (Auto mode, D46) ran unattended from "Run now" on 2026-10-23. Still to see: a start at 09:00 by itself |
 
 ## 3. Real-world validation log

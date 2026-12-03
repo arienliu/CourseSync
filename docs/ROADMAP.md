@@ -14,7 +14,7 @@ The project is built in small milestones. Each ends with something that really w
 | M2.5 | Clean up collection: official data folder, delete student uploads, fix policies, new-folder hold | ✅ Done (2026-10-20) |
 | M3 | Read files and write checked notes | ✅ Done (2026-10-20): 7 real files read and checked |
 | M4 | Course wiki, report and library | ✅ Done (2026-10-21): course pages, wiki Git + log, report, library, run-start/run-end; first real run |
-| M5 | One week of real manual runs → **MVP done** | ✅ Manual part done (2026-10-23, D43); the rest of the week ran on the schedule (M6). Not yet declared MVP done: that needs the user to accept the scheduled reports (TESTING F5) |
+| M5 | One week of real manual runs → **MVP done** | ✅ **MVP done** (accepted by the user 2026-12-04): manual part 2026-10-23 (D43), then the scheduled runs of M6 (TESTING F5) |
 | M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 
@@ -78,6 +78,8 @@ Already done: Codex's code committed (181b410), tests pass under Claude (148), E
 **You learn:** turning data into a useful view, generated vs hand-written files, idempotency (running twice gives the same result), hard links.
 
 ## M5 — One week of real use → MVP ✅ (manual part, D43)
+
+**MVP done — accepted by the user on 2026-12-04**, after the check of the scheduled runs in M6 step 3: every run from 2026-11-15 to 2026-12-03 compared with the run before, and the reports named every source they could not check. The weak spot then was the school sign-in (school pages not checked on several days around 20–30 Nov until the user signed in) and paused downloads that no report listed, fixed by D69.
 
 **Status 2026-10-23:** the manual runs (days 1–3, plus a catch-up) and the stopped-halfway test are done; 8 real bugs were found and fixed along the way. Still to see during the M6 week: a skipped day, a new top-level Drive folder (a new *sub*folder, `EXERCISE_3_AUD`, was collected correctly on 2026-10-22), the visible sign-in retry (D44) on the real portal, and the Geomatics exam type (user will confirm). The MVP is done when that week's reports are correct (TESTING F5).
 
