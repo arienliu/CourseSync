@@ -62,7 +62,7 @@ Each step is one commit. Tests run before and after it, and existing tests must 
 - **A Drive source without the setting is refused** (`blocked_folders_missing`), not treated as "nothing blocked".
 - The existing safety nets stay as they are. A blocked folder's ID is remembered even if it is renamed, new top-level folders and folders named like submissions are held, and so are batches of group-work files (D18, D19, D64).
 
-**Step 3 — Proof with a course the author doesn't take.** A test config with a made-up course (`01ABCDE Machine Learning`) goes through every stage on synthetic data: a school check, the reading queue, a note, `wiki-check`, news, the report and the library. This is the acceptance test for steps 1–2.
+**Step 3 — Proof with a course the author doesn't take.** ✅ done 2026-12-03 (`tests/test_any_course.py`; it passed with no code change). **Found while doing it (not about courses):** the program needs two outside tools that the guide never mentions, and their default paths are the author's (`D:\Apps\Poppler\…\pdfinfo.exe`, `D:\Apps\LibreOffice\…\soffice.com`; `reading.py`, `prepare.py`). Without Poppler every PDF is listed as "could not read"; without LibreOffice no Word or PowerPoint file can be prepared. Also `reading.BACKLOG_BEFORE` is the author's install date (2026-10-21): it only affects reading order. Draft: a test config with a made-up course (`01ABCDE Machine Learning`) goes through every stage on synthetic data: a school check, the reading queue, a note, `wiki-check`, news, the report and the library. This is the acceptance test for steps 1–2.
 
 **Step 4 — Look at the portal (read-only, user present).**
 
