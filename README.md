@@ -24,7 +24,7 @@ It runs on your own Windows computer. Course files, the wiki, reports and logins
 | Collect | ✅ Works. 348 school files + Drive teacher files and 7 Google Docs/Slides exports archived; 92 student files collected by mistake were deleted; new Drive folders are held for a decision |
 | Read | ✅ Works (M3). `reading-queue` lists what to read, `prepare` converts Office/Excel/ZIP, the `course-reader` helper writes one note per file, `wiki-check` verifies it. 27 of 194 readable files read so far; 45/45 known facts found in the test |
 | Wiki, report, library | ✅ Works (M4). Per course: assignments (with computed status), news, exam, topics; the wiki's own Git history and `log.md`; the report in `data/reports/LATEST.md`; a browsable `data/library/` of read-only links |
-| Running | Manual ("run CourseSync") for the MVP (M5); daily schedule later (M6) |
+| Running | ✅ By hand ("run CourseSync" in Claude Code) or as a daily scheduled task in the Claude desktop app ([docs/DAILY_RUN.md](docs/DAILY_RUN.md)) |
 
 Details and next steps: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -52,7 +52,11 @@ New to the project (or to programming)? Read in this order:
 
 The full setup, step by step, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The short version: all commands run in PowerShell from your CourseSync folder.
 
-Install the one third-party package (Playwright, used for the school portal):
+Create the Python environment, then install the one third-party package (Playwright, used for the school portal):
+
+```powershell
+py -m venv .venv
+```
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

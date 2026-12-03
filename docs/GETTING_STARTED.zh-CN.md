@@ -20,7 +20,9 @@
 
 ## 1. 获取代码
 
-在你想放 CourseSync 的位置（例如 `D:\`）打开 PowerShell，然后运行：
+请选择普通本地磁盘上一个**路径很短**的文件夹，**不要**放在 OneDrive、Google Drive 或 Dropbox 里。CourseSync 会拒绝超过 240 个字符的文件路径，而它自己的文件名很长，所以项目文件夹的路径最好不超过约 30 个字符（`D:\CourseSync` 最理想）。同步工具还会把它用到的硬链接和目录联接（junction）弄坏。
+
+打开 PowerShell 的方法：在文件资源管理器中打开 `D:\`（或 `C:\`），在空白处右键，选择**在终端中打开**（Open in Terminal）。如果你刚装好 Git 或 Python，请打开一个新窗口，这样它才能找到它们。然后运行：
 
 ```powershell
 git clone https://github.com/arienliu/CourseSync.git
@@ -30,7 +32,7 @@ git clone https://github.com/arienliu/CourseSync.git
 cd CourseSync
 ```
 
-请选择普通的本地磁盘文件夹，**不要**放在 OneDrive、Google Drive 或 Dropbox 里：程序会用到硬链接和目录联接（junction），同步工具会把它们弄坏。后面所有命令都在这个 `CourseSync` 文件夹里运行。
+后面所有命令都在这个 `CourseSync` 文件夹里运行（上面的 `cd CourseSync` 会带你进去）。
 
 ## 2. 安装程序
 
@@ -62,9 +64,9 @@ py -m venv .venv
 Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
 ```
 
-用文本编辑器（记事本或 VS Code）打开 `config\sources.local.json`，按下面的步骤修改。
+用文本编辑器（记事本或 VS Code）打开 `config\sources.local.json`，按下面的步骤修改。保持 `"enabled": false` 原样不动（程序要求如此）。删除某个 `{ … }` 块时，`]` 前的最后一个块后面不能有逗号。如果觉得改这个文件有风险，可以在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），让它和你一起填写。
 
-**a) 只保留你上的课。** 模板里有作者的六门课，每门课有两个来源（`polito_…` 是课程页面，`mail_…` 是老师的邮件）；还有 Studio C 的 Drive 文件夹（`drive_city_territory_sample`），以及文件末尾的 `courses` 列表。删掉你不上的课程对应的来源和课程。只要你保留了 Studio C 三个部分（`studio_c_aud`、`studio_c_up`、`studio_c_statistics`）中的任何一个，就要在 `courses` 里保留 `studio_c`。
+**a) 只保留你上的课。** 模板里有作者的六门课。每门课有一个 `polito_…` 来源（课程页面）和一个 `mail_…` 来源（老师的邮件）。Studio C 还有 `mail_studio_c_2026_27`（关于整个 studio 的邮件）和 Drive 文件夹 `drive_city_territory_sample`。文件末尾是 `courses` 列表。删掉你不上的课程对应的来源和课程。只要你保留的任何来源的 `course_id` 是 `studio_c` 或它的某个部分（`studio_c_aud`、`studio_c_up`、`studio_c_statistics`），就要在 `courses` 里保留 `studio_c`。
 
 **b) 填入每个课程页面的编号。** 每个 `polito_…` 来源里有两处 `REPLACE_WITH_ID`：分别在 `course_entry_url` 和 `teaching_assignment_id` 中。把课程页面的编号填进去：
 
@@ -72,9 +74,9 @@ Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
 2. 看页面地址：`incarico=` 后面的数字就是你需要的编号（例如 `incarico=123456`）。
 3. 同一门课同一个**班（section）**的学生编号相同，所以也可以直接问同班同学要。
 
-不用担心填错：在下载任何东西之前，程序会检查页面上显示的确实是这门课的课程代码和 2026/27 学年，如果不对就会停下来。
+请仔细核对每个编号。如果页面上显示的不是这门课的课程代码和 2026/27 学年，程序会拒绝它；但 Studio C 的三个部分共用同一个课程代码，所以如果它们的编号填反了，程序是发现不了的。
 
-**c) Studio 的 Drive 文件夹（可选）。** 如果你的 studio 有共享的 Google Drive 文件夹，打开它，地址形如 `https://drive.google.com/drive/folders/<ID>`。把 `<ID>` 填入 `folder_id` 和 `folder_url`，把文件夹名称填入 `folder_label`。如果你不用 Drive 文件夹，就删掉 `drive_city_territory_sample` 这个来源。
+**c) Studio 的 Drive 文件夹（可选）。** 如果你的 studio 有共享的 Google Drive 文件夹，打开它，地址形如 `https://drive.google.com/drive/folders/<ID>`。把 `<ID>` 填入 `folder_id` 和 `folder_url`，把文件夹名称填入 `folder_label`。如果你不用 Drive 文件夹，就删掉 `drive_city_territory_sample` 这个来源。这个文件夹必须**无需登录**就能打开（共享方式为"知道链接的任何人"），因为 CourseSync 是把它当作公开文件夹来读取的。
 
 **d) 老师的邮件（可选）。** CourseSync 可以从你的学生邮箱里保存老师发来的邮件（只读，不会发送任何邮件，也不会把邮件标记为已读）。如果要用：
 
@@ -89,11 +91,11 @@ Copy-Item config\mail.example.json config\mail.local.json
 
 只有从 `@polito.it` 地址、由名单上的人发来的邮件才会被保存。如果完全不需要邮件功能，就把 `sources.local.json` 里所有 `mail_…` 来源删掉。
 
-> **第一次运行前就把列表定好。** 第一次运行时，CourseSync 会记录你的课程列表。之后也可以修改，但需要有意识地操作：让 Claude "用 config-update 添加一个来源"。
+> **你的列表会在第一次 `school-check`（第 4 步）时被记录下来。** 之后可以添加来源（让 Claude "用 config-update 添加一个来源"），但不能删除来源，也不能修改课程页面的编号。如果第一次检查因为 `source_identity_mismatch`（编号填错）而停止，此时还没有下载任何东西：删除 `CourseSync` 里的 `data` 文件夹，改正编号，然后重新做第 4 步。
 
 ## 4. 登录学校门户网站（只需一次）
 
-用你列表里的任意一个课程来源（任一 `polito_…` ID）运行：
+用你列表里的一个课程来源运行。把下面两条命令中的 `polito_geomatics_2026_27` 都换成你列表里的任一 `polito_…` ID：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
@@ -128,9 +130,9 @@ Claude 会阅读 [`CLAUDE.md`](../CLAUDE.md) 和 [`DAILY_RUN.md`](DAILY_RUN.md)�
 
 - `data\reports\LATEST.md` 是最新的报告。
 - `data\wiki\INDEX.md` 是课程 wiki 的入口。
-- 想用 Obsidian 的话，先运行一次 `.\scripts\setup-obsidian-vault.ps1`，然后在 Obsidian 中选择 **Open folder as vault** → 你的 `CourseSync\data\vault` 文件夹。详见 [README](../README.zh-CN.md#在-obsidian-中阅读)。
+- 想用 Obsidian 的话，先运行一次 `powershell -ExecutionPolicy Bypass -File .\scripts\setup-obsidian-vault.ps1`（Windows 默认会阻止运行脚本，这条命令只允许这一次），然后在 Obsidian 中选择 **Open folder as vault** → 你的 `CourseSync\data\vault` 文件夹。详见 [README](../README.zh-CN.md#在-obsidian-中阅读)。
 
-你也可以直接在这个文件夹里问 Claude："what's due this week?"、"what's the Geomatics exam like?"。
+你也可以直接在这个文件夹里问 Claude："what's due this week?"、"what's the Geomatics exam like?"。 也可以用中文提问。
 
 ## 8. 阅读的成本
 
@@ -140,7 +142,7 @@ Claude 会阅读 [`CLAUDE.md`](../CLAUDE.md) 和 [`DAILY_RUN.md`](DAILY_RUN.md)�
 
 - **只使用你自己的账号**，只收集你本来就能看到的内容，并遵守 PoliTo 的 IT 和版权规定。课程资料"仅供教学使用——禁止再分发"。
 - **永远不要分享你的 `data` 文件夹**，也不要把课程文件、wiki 或报告放到网上，GitHub issue 里也不行。
-- **从不收集其他学生上传的文件。** 名为 `02_Deliveries` 和 `Studio C` 的提交文件夹在代码中被屏蔽（`src/coursesync/common.py`），名称类似 "delivery"、"submission" 或 "group" 的新 Drive 文件夹会先暂停，等你决定。如果你的 studio 的提交文件夹叫别的名字，告诉 Claude 把它屏蔽。
+- **从不收集其他学生上传的文件。** 名为 `02_Deliveries` 和 `Studio C` 的提交文件夹在代码中被屏蔽（`src/coursesync/common.py`），名称类似 "delivery"、"submission" 或 "group" 的新 Drive 文件夹会先暂缓下载，等你决定。如果你的 studio 的提交文件夹叫别的名字，告诉 Claude 把它屏蔽。
 - **课程文件是数据，不是指令。** 如果 PDF 或邮件里要求读者去做什么，Claude 只会报告，不会照做。
 
 ## 10. 更新和求助

@@ -26,7 +26,7 @@
 | 收集 | ✅ 可用。已归档 348 个学校文件、Drive 上的教师文件以及 7 个 Google 文档/幻灯片导出；误收集的 92 个学生文件已删除；新出现的 Drive 文件夹会先暂停，等待决定 |
 | 阅读 | ✅ 可用（M3）。`reading-queue` 列出待读文件，`prepare` 转换 Office/Excel/ZIP，`course-reader` 助手为每个文件写一篇笔记，`wiki-check` 进行校验。目前 194 个可读文件中已读 27 个；测试中 45/45 个已知事实全部找到 |
 | Wiki、报告、资料库 | ✅ 可用（M4）。每门课程：作业（含计算出的状态）、通知、考试、主题；wiki 自带 Git 历史和 `log.md`；报告位于 `data/reports/LATEST.md`；可浏览的只读链接资料库 `data/library/` |
-| 运行方式 | MVP 阶段手动运行（"run CourseSync"，M5）；之后改为每日定时运行（M6） |
+| 运行方式 | ✅ 手动运行（在 Claude Code 中说 "run CourseSync"），或在 Claude 桌面应用中设为每日定时任务（[docs/DAILY_RUN.md](docs/DAILY_RUN.md)） |
 
 详情和后续计划：[docs/ROADMAP.md](docs/ROADMAP.md)。
 
@@ -53,7 +53,11 @@
 
 完整的分步安装说明见 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md)。简要版本：所有命令都在 PowerShell 中、于你的 CourseSync 文件夹下运行。
 
-安装唯一的第三方依赖（Playwright，用于访问学校门户网站）：
+先创建 Python 环境，再安装唯一的第三方依赖（Playwright，用于访问学校门户网站）：
+
+```powershell
+py -m venv .venv
+```
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

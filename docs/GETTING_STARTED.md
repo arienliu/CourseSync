@@ -20,7 +20,9 @@ This guide takes you from nothing to your first CourseSync run. It was written f
 
 ## 1. Get the code
 
-Open PowerShell in the folder where you want CourseSync (for example `D:\`), then:
+Pick a folder on a normal local drive with a **short path**, **not** inside OneDrive, Google Drive or Dropbox. CourseSync refuses file paths over 240 characters, and its own file names are long, so keep the project folder's path under about 30 characters (`D:\CourseSync` is ideal). Sync tools also break the hard links and junctions it uses.
+
+To open PowerShell there: in File Explorer open `D:\` (or `C:\`), right-click an empty area and choose **Open in Terminal**. If you have just installed Git or Python, open a new window so it finds them. Then run:
 
 ```powershell
 git clone https://github.com/arienliu/CourseSync.git
@@ -30,7 +32,7 @@ git clone https://github.com/arienliu/CourseSync.git
 cd CourseSync
 ```
 
-Pick a folder on a normal local drive, **not** inside OneDrive, Google Drive or Dropbox: the program uses hard links and junctions that sync tools break. All later commands run from this `CourseSync` folder.
+All later commands run from this `CourseSync` folder (the `cd CourseSync` above takes you there).
 
 ## 2. Install the program
 
@@ -62,9 +64,9 @@ Your course list lives in `config\sources.local.json`. It stays on your computer
 Copy-Item config\sources.polito-2026-27.example.json config\sources.local.json
 ```
 
-Open `config\sources.local.json` in a text editor (Notepad or VS Code) and go through these steps.
+Open `config\sources.local.json` in a text editor (Notepad or VS Code) and go through these steps. Keep `"enabled": false` exactly as it is (the program requires it). When you delete a `{ … }` block, the last block before a `]` must not have a comma after it. If editing this file feels risky, open Claude Code in the folder (see [§5](#5-your-first-run-with-claude)) and ask it to fill in the file with you.
 
-**a) Keep only your courses.** The template has the author's six courses, each with two sources (`polito_…` for the course page, `mail_…` for teachers' e-mail), the Studio C Drive folder (`drive_city_territory_sample`), and a `courses` list at the bottom. Delete the sources and courses you don't take. Keep `studio_c` in `courses` if you keep any of its three parts (`studio_c_aud`, `studio_c_up`, `studio_c_statistics`).
+**a) Keep only your courses.** The template has the author's six courses. Each has a `polito_…` source (the course page) and a `mail_…` source (teachers' e-mail). Studio C also has `mail_studio_c_2026_27` (mail about the whole studio) and the Drive folder `drive_city_territory_sample`. At the bottom is the `courses` list. Delete the sources and courses you don't take. Keep `studio_c` in `courses` if any source you keep has `studio_c` or one of its parts (`studio_c_aud`, `studio_c_up`, `studio_c_statistics`) as its `course_id`.
 
 **b) Fill in each course page's number.** Every `polito_…` source has `REPLACE_WITH_ID` twice: in `course_entry_url` and in `teaching_assignment_id`. Put the course page's number there:
 
@@ -72,9 +74,9 @@ Open `config\sources.local.json` in a text editor (Notepad or VS Code) and go th
 2. Look at the page address. The number after `incarico=` is the one you need (for example `incarico=123456`).
 3. Students in the same course **section** share this number, so a classmate in your section can also tell you theirs.
 
-Don't worry about typos. Before downloading anything, the program checks that the page really shows that course's code and the year 2026/27, and stops if it doesn't.
+Check each number carefully. The program refuses a page that doesn't show that course's code and the year 2026/27. Studio C's three parts share one course code, though, so if you swap their numbers it can't tell.
 
-**c) The Studio Drive folder (optional).** If your studio shares a Google Drive folder, open it. Its address looks like `https://drive.google.com/drive/folders/<ID>`. Put the `<ID>` into `folder_id` and `folder_url`, and the folder's name into `folder_label`. If you don't use a Drive folder, delete the `drive_city_territory_sample` source.
+**c) The Studio Drive folder (optional).** If your studio shares a Google Drive folder, open it. Its address looks like `https://drive.google.com/drive/folders/<ID>`. Put the `<ID>` into `folder_id` and `folder_url`, and the folder's name into `folder_label`. If you don't use a Drive folder, delete the `drive_city_territory_sample` source. The folder must open **without signing in** (shared as "Anyone with the link"), because CourseSync reads it as a public folder.
 
 **d) Teachers' e-mail (optional).** CourseSync can keep teachers' e-mails from your student inbox (read-only, nothing is sent or marked as read). To use it:
 
@@ -89,11 +91,11 @@ In `config\mail.local.json`:
 
 Only mail sent from an `@polito.it` address by someone on this list is kept. If you don't want mail at all, delete all `mail_…` sources from `sources.local.json` instead.
 
-> **Decide the list before your first run.** On the first run CourseSync records your course list. Changing it later is possible but deliberate: ask Claude to "add a source with config-update".
+> **Your list is recorded by the first `school-check` (step 4).** After that, sources can be added (ask Claude to "add a source with config-update") but not removed, and a course page's number can't be changed. If that first check stops with `source_identity_mismatch` (a wrong number), nothing has been downloaded yet: delete the `data` folder inside `CourseSync`, fix the number, and do step 4 again.
 
 ## 4. Sign in to the school portal once
 
-Run this with one of your course sources (any `polito_…` ID from your list):
+Run this with one of your course sources. In both commands below, replace `polito_geomatics_2026_27` with any `polito_…` ID from your list:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py school-login --source polito_geomatics_2026_27
@@ -128,7 +130,7 @@ To run it automatically every morning, create a scheduled task in the Claude des
 
 - `data\reports\LATEST.md` is the newest report.
 - `data\wiki\INDEX.md` is the start of the course wiki.
-- For Obsidian, run `.\scripts\setup-obsidian-vault.ps1` once, then in Obsidian choose **Open folder as vault** → your `CourseSync\data\vault` folder. See the [README](../README.md#reading-in-obsidian).
+- For Obsidian, run `powershell -ExecutionPolicy Bypass -File .\scripts\setup-obsidian-vault.ps1` once (Windows blocks scripts by default; this allows just this one run), then in Obsidian choose **Open folder as vault** → your `CourseSync\data\vault` folder. See the [README](../README.md#reading-in-obsidian).
 
 You can also just ask Claude in that folder: "what's due this week?", "what's the Geomatics exam like?".
 

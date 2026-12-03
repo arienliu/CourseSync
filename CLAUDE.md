@@ -47,6 +47,7 @@ Run the tests before and after every code change. A change is not done until tes
 ## Git
 
 - Commit after each finished, tested step, with a clear message. Don't push anywhere unless the user asks.
+- On a user's own copy (a clone of the public repository), commit only when the user asks, so `git pull` keeps working.
 - Before committing, check `git status` for anything that should be ignored.
 
 ## When something is blocked
