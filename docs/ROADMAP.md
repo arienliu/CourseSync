@@ -19,6 +19,7 @@ The project is built in small milestones. Each ends with something that really w
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 | M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
+| M10 | A new semester: add the new courses, retire the finished ones | ⬜ Plan approved 2026-12-04; step 1 (retiring a course page) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -223,6 +224,35 @@ Why now: without testers, the best way to make installation safer is to give it 
 **Done when:** from a clean clone, one command reaches `check-tools` ok and passing tests; running it again changes nothing; every way it stops has a `reason_code` that the guide's §11 explains.
 
 **Not in M9:** installing Python, Git or Chrome for the user (they come first, and Git is needed to get the code at all), a Mac version, a packaged `.exe`.
+
+## M10 — A new semester ⬜
+
+**Approved by the user 2026-12-04:** R1 weekly checks, R2 the report suggests.
+
+**Goal.** When a semester ends and the next one starts (February 2027; then a new academic year in September), any student can do two things through the program, without editing JSON:
+- **add the new courses:** `school-setup` finds them, and one command accepts its proposal;
+- **retire the finished ones:** a retired course is no longer checked every day. Its wiki, library, files and history all stay, and it can be made active again at any time.
+
+Why: today a source can never be removed, and every run checks every course page in the config. After a few semesters a student would have 15–30 old pages checked daily, inside a run budget of about 25 minutes (D60), with their lines in every report. Accepting a `school-setup` proposal is also a manual job for Claude today. The author meets this in February too.
+
+1. **Retiring a course page** (code + tests).
+   - A source setting `retired` (the date) is a settings change, so `config-update` accepts it.
+   - A retired school page is checked **once a week** instead of every day, so exam dates and resit news still arrive (decision R1). Its teachers' mail stays active.
+   - A new read-only command, `run-sources`, lists the sources due today, so a run never has to work this out from the config. `school-attended` and the run procedure use it.
+   - In the report, a retired source has its own short line. It never makes a run partial, and it earns "no updates" only on the days it is checked.
+2. **Two commands for the user's two wishes.**
+   - `course-retire --course <id>` (and `--undo`) writes the new config through `config-update`, keeping the old file next to it.
+   - `config-update --accept-proposal` takes `school-setup`'s proposed course list and teacher list. It shows what is added, makes them the config, and keeps the old files. Nothing is ever removed.
+3. **The semester is known.** `school-setup` keeps each course's teaching period from the portal's course list (`teachingPeriod`), if the portal gives it. When a course's period and its exam session are over, the report suggests retiring it, but never retires it by itself (decision R2).
+4. **A rehearsal on synthetic data.** One test runs a whole year: first-semester courses, then the second semester added from a proposal, then the first retired, a week of runs and the report. The guide gets a short section "A new semester" (both languages), plus DAILY_RUN and a decision record.
+
+**Decisions needed:**
+- **R1:** should a retired page be checked once a week, or never? Recommendation: weekly, because resit dates are posted on the course page.
+- **R2:** should the report suggest retiring, or should it wait until the user asks? Recommendation: suggest.
+
+**Done when:** on synthetic data, a student can add a semester and retire one with the two commands. Retired pages are checked weekly and reported correctly, nothing is ever deleted, and the author's current config works unchanged.
+
+**Not in M10:** moving old courses' wiki pages anywhere (they stay where they are), and archiving or compressing old files.
 
 ## Extras after the MVP
 
