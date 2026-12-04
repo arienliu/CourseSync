@@ -73,7 +73,7 @@ Then **open a new PowerShell window** in the `CourseSync` folder (so it sees the
 .\.venv\Scripts\python.exe scripts/coursesync.py check-tools
 ```
 
-It should say `"ok": true`. If a tool is listed under `missing`, its install command is shown next to it. If you installed a tool somewhere unusual, set its path in an environment variable instead: `COURSESYNC_PDFINFO` and `COURSESYNC_PDFTOPPM` (Poppler's `pdfinfo.exe` and `pdftoppm.exe`) or `COURSESYNC_SOFFICE` (LibreOffice's `soffice.com`). Without these tools, reading stops with `tool_missing` and tells you what to install.
+It should say `"ok": true`. If a tool is listed under `missing`, its install command is shown next to it. If you installed a tool somewhere unusual, set its path in an environment variable instead: `COURSESYNC_PDFINFO`, `COURSESYNC_PDFTOPPM` and `COURSESYNC_PDFTOTEXT` (Poppler's `pdfinfo.exe`, `pdftoppm.exe` and `pdftotext.exe`) or `COURSESYNC_SOFFICE` (LibreOffice's `soffice.com`). Without these tools, reading stops with `tool_missing` and tells you what to install.
 
 Check that everything works by running the automated tests (about one minute):
 
@@ -207,7 +207,7 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | --- | --- | --- |
 | `synced_folder`, `reparse_path`, `folder_path_too_long`, `folder_path_long`, `folder_path_not_ascii`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, Dropbox, Google Drive, a Desktop or Documents moved to OneDrive), its path is too long, or it has letters with accents | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
 | `system_not_supported`, `python_too_old` | CourseSync needs Windows 10/11 or macOS (§12), and Python 3.12 or newer | Install a newer Python (step 0), delete the `.venv` folder, and run setup again |
-| `playwright_not_installed`, `not_in_venv` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
+| `playwright_not_installed`, `not_in_venv` | The program's one package is missing, or you ran a different Python | Run `setup.ps1` again (step 2), from the `CourseSync` folder |
 | `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window (on a Mac: Terminal window, §12) |
 | `chrome_not_found`, `school_chrome_launch_failed` | Chrome is not installed where Windows normally puts it, or could not be started | Install Google Chrome in the normal way, close any CourseSync Chrome window that is still open, and try again |
 | `git_not_found` | Git is missing (only needed to update CourseSync) | Install Git (step 0) |
@@ -218,9 +218,12 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `school_profile_busy` | Another CourseSync command (or a scheduled run) is using the school window | Wait until it has finished, then try again |
 | `school_login_timeout`, `school_login_cancelled` | You did not finish signing in within 10 minutes, or the window was closed | Run the command again and sign in |
 | `visible_school_login_required`, `school_needs_relogin` | The remembered sign-in has expired | Run `school-login` again (step 4) |
+| `network_unavailable` | No internet connection, or a download was cut off | Try again later; the file is fetched again in the next run |
 | `school_request_failed`, `school_navigation_failed`, `school_http_5…` | The portal did not answer | Try again later; PoliTo's portal is sometimes down at night |
-| `school_identity_layout_unknown`, `school_year_not_shown`, `school_navigation_layout_unknown`, `school_news_layout_unknown`, `page_number_not_confirmed` | A portal page looks different from what CourseSync knows (another layout or language) | Please report it (§10): this is exactly what we need to learn. Don't work around it |
+| `school_identity_layout_unknown`, `school_year_not_shown`, `school_navigation_layout_unknown`, `school_news_layout_unknown`, `school_course_list_layout_unknown`, `page_number_not_confirmed` | A portal page looks different from what CourseSync knows (another layout or language) | Please report it (§10): this is exactly what we need to learn. Don't work around it |
 | `config_has_placeholders`, `source_identity_mismatch` | Your course list is not finished, or a page number is wrong | See step 3 |
+| `source_paused` | A source was paused after failing again and again | Tell Claude; once the cause is fixed and checked, it is resumed with `--resume-reviewed` |
+| `configuration_changed_during_run` | Your course list changed while a run was going on | Run again |
 | `run_already_active` | A run that was cut off is still marked as running | Tell Claude the old run is gone (§8) |
 | `python_not_found` | Windows can't find Python's `py` launcher | Install Python (step 0), open a new PowerShell window, run setup again |
 | `venv_failed`, `pip_install_failed` | The private environment could not be made, or the package could not be downloaded | Check your internet connection; delete the `.venv` folder and run setup again |
@@ -235,12 +238,16 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `all_mail_stopped`, `mail_source_stopped` | You stopped collecting this e-mail (`mail-stop`) | Nothing to do; `mail-stop --undo` collects it again (§3 b) |
 | `no_proposal_found`, `accept_proposal_uses_the_config_file` | There is no proposal from `school-setup` yet, or `--file` was given with `--accept-proposal` | Run `school-setup` first; `--accept-proposal` always uses your course list |
 | `config_added_but_teacher_list_not_written`, `config_file_not_restored` | A config change went only half through (for example, the file was open in another program) | Close other programs that use the file and run the same command again; your old file is kept next to it |
+| `blocked_folders_missing` | A Drive folder in your course list has no list of hand-in folders (for example, a list made before an update) | Ask Claude to add its `blocked_folders` (the folders where students hand in work, or `[]` if there are none) and accept it with `config-update` |
 | `say_the_hand_in_folders`, `blocked_folders_invalid` | `drive-add` needs the hand-in folders named (or `--no-hand-in`), each once and without `/` | Name each folder where students hand in work, exactly as it is shown in Drive |
 | `not_a_drive_folder_link`, `drive_folder_already_added`, `course_already_has_a_drive_folder` | The link is not a Drive *folder* link, or that folder or course already has one | Copy the folder's link from Drive (Share → Copy link); one Drive folder per course |
 | `drive_folder_needs_a_resource_key` | The link has `resourcekey=` (an older kind of shared link) that CourseSync can't list yet | Ask the teacher for a new "Anyone with the link" link, or report it |
 | `invalid_mail_teacher`, `teacher_not_found`, `teacher_list_would_be_empty` | A teacher's first and last name need 2+ letters each; the name is not on the list; or the list would be empty | Check the spelling; to keep no mail at all, `source-remove --all-mail` before the first run |
 | `invalid_course_code`, `invalid_course_page_number`, `invalid_course_name`, `say_the_academic_year` | `course-add` needs the code (like `01ABCDE`), the page number (digits only), a name, and the year when your list has no course yet | Check them on the course page (§3 *If school-setup misses a course*); add `--year 2026/27` |
 | `course_page_already_added` | That code and page number are already on your list | Nothing to do |
+| `source_already_listed` | A command would add a school page, Drive folder or course e-mail that is already on your list (under another name) | Nothing to do: it is collected already |
+| `course_table_invalid` | The `courses` part of your course list has a mistake (a folder or short name used twice, an unknown field) | Ask Claude to fix that course entry and accept it with `config-update`; if it came straight from `school-setup`, report it (§10) |
+| `course_table_missing`, `course_table_unclear` | CourseSync's saved copy of your accepted course list is missing or doesn't match | Don't delete anything in `data`; report it with `support-info` (§10) |
 | `config_missing` | CourseSync has data but your course list `config\sources.local.json` is gone | Put the file back (an old copy `sources.old-….local.json` is next to it); don't start a new list |
 | `sources_cannot_be_removed_after_the_first_run` | Your list was recorded by the first run; sources are never removed after it | To stop checking a finished course daily, `course-retire` it (§6.1); to stop e-mail, `mail-stop` (§3 b) |
 | `say_which_sources`, `unknown_source` | `source-remove` was given no source, or one not on your list | Use the `source_id` shown by `run-sources` |

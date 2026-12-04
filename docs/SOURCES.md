@@ -2,9 +2,9 @@
 
 Version 2.0 · 2026-10-20 · Covers part 1 of the workflow (collect). Requirements R1–R10 in [PRD.md](PRD.md).
 
-## 1. The seven sources
+## 1. The author's sources
 
-Measured with read-only listings on 2026-10-19; downloaded by 2026-10-20.
+The author's seven sources (yours are the ones in your `config/sources.local.json`, plus your teachers' e-mail, §8). Measured with read-only listings on 2026-10-19; downloaded by 2026-10-20.
 
 | Source ID (in config) | What | Files | Readable | Main formats |
 | --- | --- | ---: | ---: | --- |
@@ -121,6 +121,19 @@ Signals of student uploads (R9) — names alone are not reliable (`Group 05`, `G
 
 Any strong signal, or doubt → hold and ask. Asking once too often is better than downloading classmates' work.
 
+### 3.3 Deleting student uploads downloaded by mistake
+
+`purge-student-uploads --source <id> --folder <id> [--apply]` — a dry run unless `--apply` is given:
+
+1. finds every resource under that folder in the ledger;
+2. deletes their originals and any staging copies — **except** an original whose content is also used by a non-student file (same SHA-256), which stays;
+3. records each deletion in a `purges` table (resource, content checksum, path, reason, time) and marks the resources out of scope;
+4. never deletes anything outside that folder, and never reads the files; refuses a folder that is not blocked — on the built-in block list, or blocked with `drive-folders --decide block` (D64). So a sub-folder found later is first blocked (never collected again), then purged.
+
+It records first and deletes after, so an interrupted purge is finished by running it again. Backups skip purged originals.
+
+**Done 2026-10-20:** the 92 `Studio C` files (≈ 58 MB) and their 92 staging copies were deleted, with the user's OK (decision B in [VISION.md](VISION.md)). Verified: no file anywhere in `data/` still has their content; the other 377 originals are intact. The ledger keeps their *names* as history of what was seen online, not their content. Log: `data/logs/purge/`.
+
 ### 3.4 Google Docs, Sheets and Slides (exports)
 
 These have no file to download; the program **exports** them through their public links (`https://docs.google.com/<type>/d/<id>/export?format=…`), no login needed. Google hands the export to a download server with a changing name (e.g. `doc-08-cc-docstext.googleusercontent.com`); only that exact shape is allowed (`HOST_PATTERNS` in `transport.py`), and only when `docs.google.com` itself is allowed.
@@ -134,19 +147,6 @@ These have no file to download; the program **exports** them through their publi
 They are re-exported like other Drive files; because exports are repeatable, a new SHA-256 means a real edit. There is no editable copy — the original stays in Drive.
 
 **Done 2026-10-20:** 7 exported (2 booklets, 2 templates, `INSTRUCTION`, `L1_AUD`, `Model_Guideline`; ≈ 9 MB). The `GROUPS` sheet lists classmates' names, so the user blocked that single file (`drive-folders --decide block`): it is listed but never downloaded.
-
-### 3.3 Deleting student uploads downloaded by mistake
-
-`purge-student-uploads --source <id> --folder <id> [--apply]` — a dry run unless `--apply` is given:
-
-1. finds every resource under that folder in the ledger;
-2. deletes their originals and any staging copies — **except** an original whose content is also used by a non-student file (same SHA-256), which stays;
-3. records each deletion in a `purges` table (resource, content checksum, path, reason, time) and marks the resources out of scope;
-4. never deletes anything outside that folder, and never reads the files; refuses a folder that is not blocked — on the built-in block list, or blocked with `drive-folders --decide block` (D64). So a sub-folder found later is first blocked (never collected again), then purged.
-
-It records first and deletes after, so an interrupted purge is finished by running it again. Backups skip purged originals.
-
-**Done 2026-10-20:** the 92 `Studio C` files (≈ 58 MB) and their 92 staging copies were deleted, with the user's OK (decision B in [VISION.md](VISION.md)). Verified: no file anywhere in `data/` still has their content; the other 377 originals are intact. The ledger keeps their *names* as history of what was seen online, not their content. Log: `data/logs/purge/`.
 
 ## 4. When things change online
 

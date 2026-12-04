@@ -9,7 +9,7 @@
 Set up CourseSync for me, following https://raw.githubusercontent.com/arienliu/CourseSync/main/docs/SETUP_WITH_CLAUDE.md
 ```
 
-Claude does the installing and stops when it needs you: to say yes to installing programs, to click **Yes** when Windows asks "Allow this app to make changes?", to sign in to PoliTo in a Chrome window, and to check your course list. Your password is typed by you, in Chrome, never into the chat. It takes about 20–40 minutes, mostly downloads. Write in your own language and Claude answers in it. Prefer doing it yourself? Follow [GETTING_STARTED.md](GETTING_STARTED.md): the same steps.
+Claude does the installing and stops when it needs you: to say yes to installing programs, to click **Yes** when Windows asks "Allow this app to make changes?", to sign in to PoliTo in a Chrome window, and to check your course list. Your password is typed by you, in Chrome, never into the chat. It takes about 30–45 minutes, mostly downloads. Write in your own language and Claude answers in it. Prefer doing it yourself? Follow [GETTING_STARTED.md](GETTING_STARTED.md): the same steps.
 
 ---
 

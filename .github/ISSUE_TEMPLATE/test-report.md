@@ -13,7 +13,7 @@ Reason codes and the support-info output are enough. If you are not sure, leave 
 
 **Guide step** (from docs/GETTING_STARTED.md, e.g. "2. Install the program", "3. Find your courses", "5. First run"):
 
-**The command you ran** (copy it; replace any course ID with `<id>`):
+**The command you ran** (copy it; replace any course ID with `<id>`, a Drive link with `<link>`, a teacher's name with `<teacher>`, and a personal folder path with `<path>`):
 
 ```
 ```
@@ -22,7 +22,7 @@ Reason codes and the support-info output are enough. If you are not sure, leave 
 
 **What you expected, and what happened instead** (one or two sentences, no course content):
 
-**Output of `support-info`** (run `.\.venv\Scripts\python.exe scripts/coursesync.py support-info`, read it, then paste it here):
+**Output of `support-info`** (run `.\.venv\Scripts\python.exe scripts/coursesync.py support-info`, on a Mac `.venv/bin/python scripts/coursesync.py support-info`; read it, then paste it here):
 
 ```
 ```

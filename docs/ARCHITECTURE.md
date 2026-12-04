@@ -30,7 +30,7 @@ flowchart LR
 
 | Part | Who | Input | Output |
 | --- | --- | --- | --- |
-| 1. Collect | Python (no AI) | The 7 sources | Originals + a record of every file and version in the ledger |
+| 1. Collect | Python (no AI) | The sources in the config (school pages, Drive folders, teachers' e-mail) | Originals + a record of every file and version in the ledger |
 | 2. Read | Claude | One original file at a time | One **note** per file (summary, requirements, concepts, page by page) |
 | 3. Wiki | Claude writes, Python checks | Notes, announcements | Course pages; indexes; a log |
 | 4. Outputs | Python + Claude | Ledger, wiki | `LATEST.md`; `data/library/` |
@@ -58,8 +58,19 @@ One command-line program: `python scripts/coursesync.py <command>`.
 | `ledger.py`, `schema.sql`, `migration.py` | The SQLite database: tables, upgrades, backups |
 | `guard.py` | One run at a time (a Windows *mutex*) |
 | `service.py` | Ties the steps of a collection together |
+| `school_setup.py` | `school-setup`: finds a student's courses on the portal and writes a proposed config (read-only towards the school) |
+| `mail.py`, `mail_runtime.py` | `mail-check`: teachers' mail from the PoliTo student inbox, read-only, kept unread (D56) |
+| `courses.py` | The course table: wiki folder, assignment prefix, title, label and exam type of each course, from the accepted config |
+| `retired.py` | `run-sources`: which sources a run checks today (retired courses once a week, stopped mail never) |
+| `semester.py` | `course-retire`, `mail-stop` and `config-update --accept-proposal`: a new semester without editing JSON (D73, D81) |
+| `edits.py` | `drive-add`, `teacher-add` / `teacher-remove`, `course-add`, `source-remove`: config changes as checked commands, never by hand (D76, D78) |
+| `copies.py` | `copy-check`: near-copies of files already read get a copy note (D82) |
+| `tools.py` | `check-tools`: where Poppler and LibreOffice are, and how to install them |
+| `setup_check.py` | `setup-check`: is this computer and folder ready? Each problem with a `reason_code` and a fix |
+| `support.py` | `support-info`: a summary for a problem report, with no names, paths or course data |
+| `system.py` | What differs between Windows and macOS: CourseSync's own folders, process checks, tool paths (D79; macOS not yet tested) |
 
-**To build (M2.5–M4)** — names are the plan; they are fixed when the code is written:
+**Commands beyond collection** (planned in M2.5–M4, more added since):
 
 | Command | Job |
 | --- | --- |
@@ -75,6 +86,17 @@ One command-line program: `python scripts/coursesync.py <command>`.
 | `news-queue` | ✅ built (`pages.py`). Announcements that have no `news.md` entry yet, with their text |
 | `report-status` / `report-publish` | ✅ built (`report.py`). The mechanical facts for the report as JSON (including paused downloads, D69); check a written report's links and copy it to `LATEST.md` |
 | `library-build` | ✅ built (`library.py`). Rebuild `data/library/` from the ledger with read-only hard links (R23) |
+| `school-setup` | ✅ built (`school_setup.py`, D65). Find the student's courses on the portal in one visible window and propose a config |
+| `school-attended` / `mail-check` | ✅ built (`school_runtime.py`, `mail_runtime.py`). Check every school page due today in one visible window (D49); collect teachers' mail, read-only (D56) |
+| `drive-add` | ✅ built (`edits.py`). Add a public Drive folder with its hand-in folders blocked; dry run unless `--apply` |
+| `teacher-add` / `teacher-remove` | ✅ built (`edits.py`). Add a teacher whose mail is kept, or stop keeping a teacher's future mail; dry run unless `--apply` |
+| `course-add` | ✅ built (`edits.py`, D78). Add a course page `school-setup` missed; dry run unless `--apply` |
+| `source-remove` | ✅ built (`edits.py`). Remove sources, only before the first run; dry run unless `--apply` |
+| `course-retire` | ✅ built (`semester.py`). Check a finished course's pages only once a week (its mail stays); dry run unless `--apply` |
+| `mail-stop` | ✅ built (`semester.py`, D81). Stop collecting teachers' e-mail (all, or one course's); dry run unless `--apply` |
+| `run-sources` | ✅ built (`retired.py`). The sources a run checks today (read-only) |
+| `check-tools` / `setup-check` | ✅ built (`tools.py`, `setup_check.py`). Are Poppler and LibreOffice found; is this computer and folder ready (read-only) |
+| `support-info` | ✅ built (`support.py`). A summary to paste into a problem report: versions, counts, reason codes; no names or paths |
 | `run-start` / `run-end`, `wiki-commit` | ✅ built (`runs.py`). Mark and record a run (`data/runs/`); append `log.md`; commit the wiki's own Git history |
 
 ### 2.2 Claude — the orchestrator
@@ -175,7 +197,7 @@ The database has about 45 tables (Codex built it very thoroughly). The ones that
 
 | Table | One row means… |
 | --- | --- |
-| `sources` | one of the 7 sources |
+| `sources` | one source from the config (a school page, a Drive folder or a course's e-mail) |
 | `resources` | one file or announcement, identified by its ID on that platform (not its name) |
 | `resource_versions` | one specific content of a resource (SHA-256). A changed file = a new row; old rows stay |
 | `artifacts` | one file on disk with its path, size and checksum |

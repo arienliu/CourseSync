@@ -19,7 +19,7 @@ Thank you for trying CourseSync. You are one of its first users from outside the
 
 **On a Mac?** You would be the first: CourseSync has Mac code (M12) that has never run on a Mac. Follow the guide with its [§12](GETTING_STARTED.md#12-on-a-mac-not-yet-tested), run `support-info` as `.venv/bin/python scripts/coursesync.py support-info`, and report every stop, even in step 2. Getting through `bash scripts/setup.sh`, `school-setup` and one `school-check` already helps a lot.
 
-**Time:** about 45 minutes to install and find your courses (guide steps 0–4). The first full run downloads the whole semester and can take an hour or more; reading continues over several runs.
+**Time:** about 30–45 minutes to install and find your courses (guide steps 0–4). The first full run downloads the whole semester and can take an hour or more; reading continues over several runs.
 
 ## Without a paid Claude plan: collection only
 

@@ -56,7 +56,7 @@ New to the project (or to programming)? Read in this order:
 | 1 | [docs/VISION.md](docs/VISION.md) | What the user wants, in one page — every other doc follows it |
 | 2 | [docs/PRD.md](docs/PRD.md) | The numbered requirements |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built, and why each tool was chosen |
-| 4 | [docs/SOURCES.md](docs/SOURCES.md) | The 7 sources, collection, changes online, student uploads |
+| 4 | [docs/SOURCES.md](docs/SOURCES.md) | The sources, collection, changes online, student uploads |
 | 5 | [docs/WIKI.md](docs/WIKI.md) | How files are read, the wiki, the daily report |
 | 6 | [docs/DAILY_RUN.md](docs/DAILY_RUN.md) | What happens in a run and how failures are handled |
 | 7 | [docs/ROADMAP.md](docs/ROADMAP.md) | What's done, what's next |
@@ -113,7 +113,7 @@ Run all automated tests:
 Set it up once (safe to run again; it never deletes anything), then in Obsidian choose **Open folder as vault** → your `CourseSync\data\vault` folder:
 
 ```powershell
-.\scripts\setup-obsidian-vault.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-obsidian-vault.ps1
 ```
 
 Good to know:
@@ -139,6 +139,7 @@ my-work/history/exercise-1/
 - Copy what you look up into `references/` yourself (Claude never touches your Downloads folder). Claude can read it when you ask, like the rest of the folder.
 - When you hand it in, put the final file in `submitted/` and tell Claude "History exercise 1 is submitted". Nothing is moved or deleted; the folder is simply finished.
 - Ask Claude things like "help me with UP exercise 2" or "what's left for the Geomatics report?". Claude reads the brief from the wiki and your files here — only when you ask. It never changes your files; it writes only `STATUS.md` and, when you ask, new files in a new folder under `drafts/`.
+
 `STATUS.md` looks like this (Claude can make it for you):
 
 ```markdown

@@ -6,8 +6,8 @@ Plain-English explanations. The first table is about this project; the second ex
 
 | Term | Meaning |
 | --- | --- |
-| **Source** | One place we collect from: one of the 6 school course pages or the Studio C Drive folder |
-| **Teaching assignment ID** (`incarico`) | The school portal's number for one course page, e.g. 123456 |
+| **Source** | One place we collect from: a school course page, a public Drive folder, or one course's teachers' e-mail (the author has 6 school pages and 1 Drive folder) |
+| **Teaching assignment ID** (`incarico`) | The school portal's number for one course page, e.g. 123456. The setup guide calls it the **page number** (`course-add --page`, the digits after `to_inc=` in the page's address) |
 | **Resource** | One file or announcement on a source, identified by the platform's ID (not by its name) |
 | **Version** | One specific content of a resource. If the teacher replaces the file, we get a second version; the first is kept |
 | **Original** | The downloaded file exactly as received, stored under `data/originals/` and named by its fingerprint |
@@ -17,6 +17,7 @@ Plain-English explanations. The first table is about this project; the second ex
 | **Staging** | A temporary folder where a download lands before it is verified and archived |
 | **Save-only** | Files we store but do not read (CAD, GIS, videos, fonts…) |
 | **Blocked folder** | A Drive folder that is never opened (`02_Deliveries`, `Studio C`) |
+| **Hand-in folder** | A Drive folder where students hand in work. Each Drive source lists them (`blocked_folders`), and they become blocked folders |
 | **Held folder** | A new Drive folder not downloaded until Claude or the user decides it is teacher material |
 | **Purge** | Deleting student uploads that were downloaded by mistake — the only kind of deletion allowed, and always recorded |
 | **LLM wiki** | A set of Markdown pages written by an AI from raw sources, with an index so it can find things without reading everything (pattern by Andrej Karpathy) |
@@ -30,6 +31,12 @@ Plain-English explanations. The first table is about this project; the second ex
 | **Reader helper** | A separate Claude sub-agent that reads one file (or 40-page part) and writes its note |
 | **Library** | `data/library/`: a browsable, read-only view of the files by course and online folder |
 | **Report / `LATEST.md`** | The daily Markdown summary, in English; `LATEST.md` is always the newest one |
+| **`reason_code`** | The short name a command prints when it stops or warns (e.g. `tool_missing`). The setup guide's §11 explains the common ones |
+| **Dry run / `--apply`** | Commands that change your setup (`drive-add`, `course-retire`, `config-update`…) first only *show* the change (a dry run); the same command with `--apply` makes it |
+| **Proposal** | The course list `school-setup` writes next to yours (`config/sources.proposed.local.json`); nothing changes until it is accepted (`config-update --accept-proposal`) |
+| **Retired course** | A finished course (`course-retire`): its school page and Drive folder are checked once a week instead of every day; its e-mail is still collected |
+| **Stopped e-mail** | A course's teachers' mail that is no longer collected (`mail-stop`); mail already kept stays, and `--undo` collects it again |
+| **Copy note** | A short note for a file whose every page matches a file already read (`copy-check`), so it is not read twice; it links to the first file's note |
 | **Dedicated profile** | The separate Chrome profile the program uses for the school portal, stored outside the project |
 
 ## Computer-science concepts

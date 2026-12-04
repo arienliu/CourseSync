@@ -29,13 +29,13 @@ SQLite database with migrations and backups, safe archiving (checksum, size, nev
 
 **You learn:** what a database is; checksums (SHA-256); why "never overwrite" matters; what a test is.
 
-## M2 — Collection 🟡
+## M2 — Collection ✅
 
 School collector with the dedicated Chrome profile (Playwright), Drive public-folder collector, manifests, HEAD checks with 7-day re-check, exclusions, save-only policy. 148 automated tests. Real result: ~4 GB archived.
 
 **You learn:** HTTP (GET/HEAD), JSON, how websites remember a login, why we don't trust names or dates.
 
-## M2.5 — Clean up collection ⏭️
+## M2.5 — Clean up collection ✅
 
 Already done: Codex's code committed (181b410), tests pass under Claude (148), English docs, `CLAUDE.md`, `VISION.md`.
 
@@ -124,7 +124,7 @@ Learned on day 2:
 
 **You learn:** debugging real-world failures, logs.
 
-## M6 — Daily schedule ⬜
+## M6 — Daily schedule 🟡
 
 1. ✅ Run time: **09:00 every day** (Q1, D45 — user, 2026-10-23; daytime because the portal failed at night twice).
 2. ✅ A saved prompt for a Claude scheduled task: "run CourseSync" — task `coursesync-daily`, Auto mode, re-created in the new project folder on 2026-10-23 (D46). Set up again as `coursesync-daily-2` in the user's current Claude account on 2026-11-18, because scheduled tasks belong to one account (no run on 2026-11-17).
@@ -305,6 +305,7 @@ Already fine on a Mac: hard links (library), the no-replace file write, Chrome t
 
 - ✅ **Near-copies are not read twice: `copy-check`** (D82, 2026-12-04; every page the same text and picture, else read as usual). Its first real run (same day) found three copies of AUD files whose full notes belong to the files' older versions; `reading-queue` did not load older versions and called those copies invalid. Fixed the same day (it loads them now; regression test).
 - ✅ **Set up by pasting one line into Claude Code** (D84, 2026-12-04): `docs/SETUP_WITH_CLAUDE.md`, dry-run by a fresh Claude; not yet tried by a real student.
+- ✅ **Whole-project review** (D85, 2026-12-04): fresh Claude helpers (Codex paused) checked reading, the wiki, config changes, install and docs; copy notes need copy-check's record, accepted proposals keep what the user removed, the same page can't be added twice, shared teachers' mail is filed where it is collected, plus install and guide fixes.
 - ✅ **Files without a name ending are read** (D83, 2026-12-04): an e-mail attachment named without `.pdf`/`.jpg` is recognised by its first bytes (PDF, JPEG, PNG) and read through a named copy.
 - ✅ **Stop collecting e-mail after the first run: `mail-stop`** (D81, 2026-12-04; `--undo` resumes; the saved mail stays).
 - ✅ **Paused downloads are retried and reported** (D69, 2026-12-04). Found while checking why a run re-downloaded 64 unchanged files (that part is D6, as designed): 8 files had been paused for weeks, two Geomatics photo sets never downloaded, and no report said so.

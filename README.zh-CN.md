@@ -58,7 +58,7 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 | 1 | [docs/VISION.md](docs/VISION.md) | 用户想要什么，一页纸说明——其他所有文档都以它为准 |
 | 2 | [docs/PRD.md](docs/PRD.md) | 带编号的需求 |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 它是如何构建的，以及为什么选用每个工具 |
-| 4 | [docs/SOURCES.md](docs/SOURCES.md) | 7 个来源、收集方式、线上内容的变化、学生上传的文件 |
+| 4 | [docs/SOURCES.md](docs/SOURCES.md) | 各个来源、收集方式、线上内容的变化、学生上传的文件 |
 | 5 | [docs/WIKI.md](docs/WIKI.md) | 文件如何被阅读、wiki、每日报告 |
 | 6 | [docs/DAILY_RUN.md](docs/DAILY_RUN.md) | 一次运行中发生了什么，以及如何处理失败 |
 | 7 | [docs/ROADMAP.md](docs/ROADMAP.md) | 已完成什么，接下来做什么 |
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 只需设置一次（可以重复运行，它从不删除任何东西），然后在 Obsidian 中选择 **Open folder as vault** → 你的 `CourseSync\data\vault` 文件夹：
 
 ```powershell
-.\scripts\setup-obsidian-vault.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-obsidian-vault.ps1
 ```
 
 需要知道的几点：

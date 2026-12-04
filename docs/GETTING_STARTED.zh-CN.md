@@ -73,7 +73,7 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 .\.venv\Scripts\python.exe scripts/coursesync.py check-tools
 ```
 
-结果应该显示 `"ok": true`。如果某个工具出现在 `missing` 下面，旁边会给出它的安装命令。如果你把工具装在了不常见的位置，可以用环境变量指定路径：`COURSESYNC_PDFINFO` 和 `COURSESYNC_PDFTOPPM`（Poppler 的 `pdfinfo.exe` 和 `pdftoppm.exe`），或 `COURSESYNC_SOFFICE`（LibreOffice 的 `soffice.com`）。没有这两个工具时，阅读会以 `tool_missing` 停下，并告诉你要安装什么。
+结果应该显示 `"ok": true`。如果某个工具出现在 `missing` 下面，旁边会给出它的安装命令。如果你把工具装在了不常见的位置，可以用环境变量指定路径：`COURSESYNC_PDFINFO`、`COURSESYNC_PDFTOPPM` 和 `COURSESYNC_PDFTOTEXT`（Poppler 的 `pdfinfo.exe`、`pdftoppm.exe` 和 `pdftotext.exe`），或 `COURSESYNC_SOFFICE`（LibreOffice 的 `soffice.com`）。没有这两个工具时，阅读会以 `tool_missing` 停下，并告诉你要安装什么。
 
 运行自动化测试，确认一切正常（大约一分钟）：
 
@@ -207,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | --- | --- | --- |
 | `synced_folder`、`reparse_path`、`folder_path_too_long`、`folder_path_long`、`folder_path_not_ascii`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive、Dropbox、Google Drive，或被移到 OneDrive 的桌面、文档），或者路径太长，或者路径里有带重音的字母 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
 | `system_not_supported`、`python_too_old` | CourseSync 需要 Windows 10/11 或 macOS（§12），以及 Python 3.12 或更新版本 | 安装新版 Python（第 0 步），删掉 `.venv` 文件夹，再运行一次 setup |
-| `playwright_not_installed`、`not_in_venv` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
+| `playwright_not_installed`、`not_in_venv` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行 `setup.ps1`（第 2 步） |
 | `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口（Mac 上：终端窗口，§12） |
 | `chrome_not_found`、`school_chrome_launch_failed` | Chrome 没有装在 Windows 通常的位置，或者启动失败 | 用正常方式安装 Google Chrome，关掉还开着的 CourseSync Chrome 窗口，再试一次 |
 | `git_not_found` | 没有 Git（只在更新 CourseSync 时需要） | 安装 Git（第 0 步） |
@@ -218,9 +218,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `school_profile_busy` | 另一个 CourseSync 命令（或定时运行）正在使用学校窗口 | 等它结束后再试 |
 | `school_login_timeout`、`school_login_cancelled` | 10 分钟内没有完成登录，或者窗口被关掉了 | 重新运行命令并登录 |
 | `visible_school_login_required`、`school_needs_relogin` | 记住的登录已经过期 | 重新运行 `school-login`（第 4 步） |
+| `network_unavailable` | 没有网络连接，或下载中途断了 | 稍后再试；下次运行会重新下载该文件 |
 | `school_request_failed`、`school_navigation_failed`、`school_http_5…` | 门户没有响应 | 稍后再试；PoliTo 门户夜里有时会停机 |
-| `school_identity_layout_unknown`、`school_year_not_shown`、`school_navigation_layout_unknown`、`school_news_layout_unknown`、`page_number_not_confirmed` | 门户页面和 CourseSync 认识的样子不一样（别的布局或语言） | 请报告（§10）：这正是我们需要知道的。不要绕过它 |
+| `school_identity_layout_unknown`、`school_year_not_shown`、`school_navigation_layout_unknown`、`school_news_layout_unknown`、`school_course_list_layout_unknown`、`page_number_not_confirmed` | 门户页面和 CourseSync 认识的样子不一样（别的布局或语言） | 请报告（§10）：这正是我们需要知道的。不要绕过它 |
 | `config_has_placeholders`、`source_identity_mismatch` | 课程列表还没填完，或者某个页面编号不对 | 见第 3 步 |
+| `source_paused` | 某个来源反复失败后被暂停了 | 告诉 Claude；原因修好并检查过后，用 `--resume-reviewed` 恢复它 |
+| `configuration_changed_during_run` | 运行过程中你的课程列表被改动了 | 重新运行一次 |
 | `run_already_active` | 一次被中断的运行仍被标记为正在运行 | 告诉 Claude 旧的那次已经不在了（§8） |
 | `python_not_found` | Windows 找不到 Python 的 `py` 启动器 | 安装 Python（第 0 步），打开一个新的 PowerShell 窗口，再运行一次 setup |
 | `venv_failed`、`pip_install_failed` | 无法创建独立环境，或者无法下载依赖包 | 检查网络连接；删掉 `.venv` 文件夹，再运行一次 setup |
@@ -235,12 +238,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `all_mail_stopped`、`mail_source_stopped` | 你已停止收取这些邮件（`mail-stop`） | 不用做什么；`mail-stop --undo` 会重新收取（§3 b） |
 | `no_proposal_found`、`accept_proposal_uses_the_config_file` | 还没有 `school-setup` 的建议文件，或者 `--accept-proposal` 和 `--file` 一起用了 | 先运行 `school-setup`；`--accept-proposal` 总是使用你的课程列表 |
 | `config_added_but_teacher_list_not_written`、`config_file_not_restored` | 配置改动只完成了一半（例如文件正被另一个程序打开） | 关闭正在使用这个文件的程序，再运行同一个命令；你的旧文件保留在旁边 |
+| `blocked_folders_missing` | 课程列表里某个 Drive 文件夹没有提交文件夹列表（例如更新前做的旧列表） | 请 Claude 补上它的 `blocked_folders`（学生提交作业的文件夹；没有就写 `[]`），再用 `config-update` 接受 |
 | `say_the_hand_in_folders`、`blocked_folders_invalid` | `drive-add` 需要写出提交文件夹（或用 `--no-hand-in`），每个只写一次，不能含 `/` | 按 Drive 里显示的名字写出每个学生提交作业的文件夹 |
 | `not_a_drive_folder_link`、`drive_folder_already_added`、`course_already_has_a_drive_folder` | 链接不是 Drive *文件夹*链接，或这个文件夹或这门课已经添加过 | 在 Drive 里复制文件夹链接（共享 → 复制链接）；每门课一个 Drive 文件夹 |
 | `drive_folder_needs_a_resource_key` | 链接里有 `resourcekey=`（一种较旧的共享链接），CourseSync 暂时无法列出 | 请老师给一个新的"知道链接的任何人"链接，或报告这个问题 |
 | `invalid_mail_teacher`、`teacher_not_found`、`teacher_list_would_be_empty` | 老师的名和姓各需至少 2 个字母；名单上没有这个名字；或名单会变空 | 检查拼写；如果完全不要邮件，在第一次运行之前用 `source-remove --all-mail` |
 | `invalid_course_code`、`invalid_course_page_number`、`invalid_course_name`、`say_the_academic_year` | `course-add` 需要课程代码（如 `01ABCDE`）、页面编号（只有数字）、名称，以及在列表里还没有课时的学年 | 在课程页面上核对（第 3 步 *如果 school-setup 漏掉了某门课*）；加上 `--year 2026/27` |
 | `course_page_already_added` | 这个代码和页面编号已经在你的列表里 | 不用做什么 |
+| `source_already_listed` | 命令要添加的学校页面、Drive 文件夹或课程邮件已经在你的列表里(用了别的名字) | 不用做什么:它已经在收集了 |
+| `course_table_invalid` | 课程列表的 `courses` 部分有错（某个文件夹或简称用了两次、有未知字段） | 请 Claude 改正那门课的条目，再用 `config-update` 接受；如果它直接来自 `school-setup`，请报告（§10） |
+| `course_table_missing`、`course_table_unclear` | CourseSync 保存的已接受课程列表副本丢失或对不上 | 不要删除 `data` 里的任何东西；用 `support-info` 报告（§10） |
 | `config_missing` | CourseSync 已经有数据，但你的课程列表 `config\sources.local.json` 不见了 | 把文件放回去（旁边有旧副本 `sources.old-….local.json`）；不要新建列表 |
 | `sources_cannot_be_removed_after_the_first_run` | 你的列表已被第一次运行记录；之后来源永远不会被删除 | 要让结课的课程不再每天检查，用 `course-retire`（§6.1）；要停止邮件，用 `mail-stop`（§3 b） |
 | `say_which_sources`、`unknown_source` | `source-remove` 没有指定来源，或指定的来源不在你的列表里 | 使用 `run-sources` 显示的 `source_id` |
