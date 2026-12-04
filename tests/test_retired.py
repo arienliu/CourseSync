@@ -19,7 +19,7 @@ class RuleCase(unittest.TestCase):
     def test_the_date_is_checked(self):
         self.assertIsNone(retired.retired_on(SCHOOL))
         self.assertEqual(retired.retired_on({**SCHOOL, "retired": "2027-02-20"}), date(2027, 2, 20))
-        for bad in ("2027-2-20", "20/02/2027", "2027-02-30", 20270220, True, "", "2027-02-20T00:00"):
+        for bad in ("2027-2-20", "20/02/2027", "2027-02-30", 20270220, True, "", "2027-02-20T00:00", "2027-W07-6"):
             with self.assertRaisesRegex(Rejected, "invalid_retired_date"):
                 retired.retired_on({**SCHOOL, "retired": bad})
         with self.assertRaisesRegex(Rejected, "retired_not_for_mail"):

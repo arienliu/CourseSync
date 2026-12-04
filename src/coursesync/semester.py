@@ -1,0 +1,123 @@
+"""A new semester (M10 step 2, D73): the user's two wishes as two commands, so nobody edits JSON by hand.
+
+`course-retire --course <id>` marks a finished course's school pages and Drive folders as retired (checked once a week,
+retired.py); `--undo` makes them active again. A course with modules (like a studio) retires all its modules.
+
+`config-update --accept-proposal` adds what `school-setup` found: the courses and sources in its proposed config that
+the config does not have yet, and the teachers in its proposed teacher list that the list does not have yet. It only
+adds: nothing in the config is removed or changed, so a retirement or a setting made after the proposal stays.
+
+Both are dry runs unless `--apply`. With `--apply` the old file is kept next to the new one (config_update.change_config);
+the config change is accepted exactly like `config-update --apply`. Proposal files are left as they are.
+"""
+import json
+import re
+from datetime import date
+from .common import Paths, Rejected, parse, sha
+from .config_update import change_config, idle_ledger, keep_and_write
+from .mail import letters
+from .retired import retired_on
+
+CONFIG = "config/sources.local.json"
+MAIL_CONFIG = "config/mail.local.json"
+RETIRABLE = ("polito_course", "google_drive_folder")
+
+
+def encode(cfg):
+    return (json.dumps(cfg, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def course_retire(root, course, undo=False, day=None, apply=False, config=CONFIG):
+    """CLI entry."""
+    raw = Paths(root).input(config).read_bytes()
+    cfg = parse(raw)
+    if course not in {c["course_id"] for c in cfg["courses"]}:
+        raise Rejected("unknown_course")
+    family = {course} | {c["course_id"] for c in cfg["courses"] if c.get("parent_course_id") == course}
+    targets = [s for s in cfg["sources"] if s["course_id"] in family and s["kind"] in RETIRABLE]
+    if not targets:
+        raise Rejected("course_has_no_school_or_drive_source")
+    day = retired_on({"retired": day or date.today().isoformat()}).isoformat()   # well-formed, written as YYYY-MM-DD
+    changed = []
+    for s in targets:
+        if undo and "retired" in s:
+            del s["retired"]; changed.append(s["source_id"])
+        elif not undo and not (s.get("retired") and retired_on(s) <= date.fromisoformat(day)):
+            s["retired"] = day; changed.append(s["source_id"])   # an earlier (or the same) retirement day is kept
+    out = {"course": course, "action": "undo" if undo else "retire", "day": None if undo else day,
+           "sources_changed": changed, "mail_stays_active": [s["source_id"] for s in cfg["sources"]
+                                                             if s["course_id"] in family and s["kind"] == "polito_mail"]}
+    if not changed:
+        return {**out, "applied": False, "reason": "nothing_to_change"}
+    with idle_ledger(root) as ledger:
+        return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply)}
+
+
+def latest(paths, proposed):
+    """The newest proposal school-setup wrote: config/x.proposed.local.json, -2, -3 … (school_setup.names). Newest by
+    time written, then by number (school-setup reuses a free name, so the highest number is not always the newest)."""
+    folder = paths.inside(proposed).parent
+    stem = re.escape(proposed.rsplit("/", 1)[-1][:-len(".local.json")])
+    found = []
+    for f in folder.glob("*.local.json"):
+        m = re.fullmatch(stem + r"(?:-(\d+))?\.local\.json", f.name)
+        if m:
+            found.append((f.stat().st_mtime_ns, int(m.group(1) or 1), proposed.rsplit("/", 1)[0] + "/" + f.name))
+    return max(found)[2] if found else None
+
+
+def name(t):
+    return f"{t.get('first', '')} {t.get('last', '')} ({t.get('course_id')})"
+
+
+def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
+    """CLI entry: add what school-setup's newest proposals have and the config and teacher list don't."""
+    from .school_setup import MAIL_PROPOSED, PROPOSED
+    paths = Paths(root)
+    proposal, mail_proposal = latest(paths, PROPOSED), latest(paths, MAIL_PROPOSED)
+    if proposal is None and mail_proposal is None:
+        raise Rejected("no_proposal_found")   # run school-setup first
+    out = {"proposal": proposal, "mail_proposal": mail_proposal, "courses_added": [], "sources_added": [],
+           "teachers_added": [], "applied": False}
+    with idle_ledger(root) as ledger:   # the config and the teacher list change under one lock, with no run going on
+        raw = paths.input(config).read_bytes()
+        cfg = parse(raw)
+        if proposal:
+            new = parse(paths.input(proposal).read_bytes())
+            courses = {c["course_id"] for c in cfg["courses"]}
+            sources = {s["source_id"] for s in cfg["sources"]}
+            for c in new["courses"]:
+                if c["course_id"] not in courses:
+                    cfg["courses"].append(c); out["courses_added"].append(c["course_id"])
+            for s in new["sources"]:
+                if s["source_id"] not in sources:
+                    cfg["sources"].append(s); out["sources_added"].append(s["source_id"])
+            if out["sources_added"] or out["courses_added"]:
+                # Checks the whole new config and refuses any clash before anything is written, teachers included.
+                plan = change_config(ledger, config, encode(cfg), sha(raw), apply)
+                out.update(applied=plan["applied"], plan=plan)
+
+        if mail_proposal and paths.inside(mail_config).is_file():
+            mail, new = parse(paths.input(mail_config).read_bytes()), parse(paths.input(mail_proposal).read_bytes())
+            known = {c["course_id"] for c in cfg["courses"]}   # including the courses just added
+            key = lambda t: (letters(t.get("first", "") + t.get("last", "")), t.get("course_id"))   # as school-setup compares
+            have = {key(t) for t in mail["teachers"]}
+            for t in new.get("teachers", []):
+                if key(t) in have:
+                    continue
+                if t.get("course_id") not in known:   # a course the config doesn't have: its mail would match nothing
+                    out.setdefault("teachers_skipped", []).append(name(t))
+                    continue
+                mail["teachers"].append(t); have.add(key(t)); out["teachers_added"].append(name(t))
+            if out["teachers_added"] and apply:
+                # The teacher list is not part of the ledger's config; it is read at each mail check (mail.teacher_list).
+                try:
+                    out["mail_old_file_kept_as"], _ = keep_and_write(paths, mail_config, encode(mail))
+                except OSError as error:
+                    if out["applied"]:   # say plainly that half of it went through; running it again adds the rest
+                        raise Rejected("config_added_but_teacher_list_not_written", type(error).__name__) from error
+                    raise
+                out["applied"] = True
+    if not (out["sources_added"] or out["courses_added"] or out["teachers_added"]):
+        out["reason"] = "nothing_new"
+    return out

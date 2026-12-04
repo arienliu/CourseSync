@@ -5,6 +5,8 @@ config file can't silently change what a source is. This command is the delibera
 settings may change; a source's *identity* may not, because that would re-label files already
 collected. Dry run unless apply=True; every accepted change is logged with both fingerprints.
 """
+import os
+from contextlib import contextmanager
 from .common import Rejected, encoded, parse, sha, now, uid
 from .guard import Mutex
 from .ledger import Ledger
@@ -22,8 +24,9 @@ def accepted_config(ledger):
     return revision, parse(ledger.verify_artifact(row[0]))
 
 
-def plan_config(ledger, relative):
-    raw = ledger.paths.input(relative).read_bytes()
+def plan_config(ledger, relative, raw=None):
+    """What accepting the file `relative` would change; `raw` plans bytes not written yet (change_config)."""
+    raw = ledger.paths.input(relative).read_bytes() if raw is None else raw
     new = parse(raw)
     ledger.check_config_shape(new)
     revision, old = accepted_config(ledger)
@@ -74,6 +77,90 @@ def apply_config(ledger, plan):
         ledger.db.rollback(); raise
     ledger.paths.immutable("data/logs/config/" + uid("C") + ".json", encoded({**plan, "snapshot": snapshot, "recorded_at": now()}))
     return {"applied": True, **snapshot}
+
+
+def kept_name(relative, stamp):
+    """config/sources.local.json -> config/sources.old-20261204T091500.local.json (still ignored by Git)."""
+    return relative[:-len(".local.json")] + f".old-{stamp}.local.json" if relative.endswith(".local.json")         else relative + f".old-{stamp}"
+
+
+def keep_and_write(paths, relative, new_bytes):
+    """Keep the current file as a NEW file next to it, then put `new_bytes` in its place in one step.
+    Returns (the kept file's name, a function that puts the old bytes back)."""
+    target = paths.inside(relative)
+    old = target.read_bytes()
+    stamp = now().replace("-", "").replace(":", "")[:15]
+    for n in range(1, 100):
+        kept = kept_name(relative, stamp + ("" if n == 1 else f"-{n}"))
+        try:
+            with paths.inside(kept).open("xb") as stream:   # never replaces a file
+                stream.write(old)
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise Rejected("no_free_file_name")
+
+    def put(data):
+        part = paths.inside(relative + ".part")
+        with part.open("wb") as stream:
+            stream.write(data); stream.flush(); os.fsync(stream.fileno())
+        part.replace(target)   # atomic on the same disk: the file is always either the old or the new one
+    put(new_bytes)
+    return kept, lambda: put(old)
+
+
+@contextmanager
+def idle_ledger(root):
+    """The ledger under the project lock, with no run in progress (needed to change the config or the teacher list)."""
+    from .runs import active_run
+    mutex = Mutex(root)
+    if not mutex.acquired:
+        mutex.close()
+        raise Rejected("project_mutex_busy")
+    ledger = None
+    try:
+        ledger = Ledger(root)
+        owner = ledger.one("SELECT normal_closed FROM ownership", required=False)
+        if (owner and not owner["normal_closed"]) or active_run(ledger.paths):
+            raise Rejected("config_update_requires_idle_ledger")
+        yield ledger
+    finally:
+        if ledger: ledger.close()
+        mutex.close()
+
+
+def change_config(ledger, relative, new_bytes, based_on, apply=False):
+    """Plan, and with `apply` make, a change to the config file that the program itself writes (course-retire,
+    --accept-proposal); the caller holds `idle_ledger`. `based_on` is the fingerprint of the bytes the change was made
+    from: the file must still be exactly that, and be the accepted config. The old file is kept next to it, the new one
+    is written and accepted like `config-update --apply`. If accepting fails before the ledger changed, the old bytes
+    go back; if the ledger already took the new config, the new file stays, so the two always agree."""
+    revision, _ = accepted_config(ledger)
+    current = sha(ledger.paths.input(relative).read_bytes())
+    if current != revision:
+        raise Rejected("config_has_unaccepted_changes")   # accept or undo the hand edit first (config-update)
+    if current != based_on:
+        raise Rejected("config_changed_meanwhile")         # someone changed it since it was read: run the command again
+    plan = plan_config(ledger, relative, new_bytes)
+    if plan["refused"]:
+        raise Rejected("config_identity_change_refused", "; ".join(plan["refused"]))
+    if not apply or not plan["changed"]:
+        return {**plan, "applied": False}
+    kept, undo = keep_and_write(ledger.paths, relative, new_bytes)
+    try:
+        result = apply_config(ledger, plan)
+    except BaseException as error:
+        if accepted_config(ledger)[0] == plan["new_revision"]:
+            raise   # the ledger took the new config (only the log failed): the new file must stay
+        try:
+            undo()
+        except OSError as restore:
+            # The file has the new bytes, the ledger the old ones: `config-update --apply` accepts the file as it is,
+            # or the kept old file can be copied back.
+            raise Rejected("config_file_not_restored", f"{type(restore).__name__}; old file kept as {kept}") from error
+        raise
+    return {**plan, **result, "old_file_kept_as": kept}
 
 
 def config_update(root, relative, apply=False):

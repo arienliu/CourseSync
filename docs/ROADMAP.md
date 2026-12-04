@@ -19,7 +19,7 @@ The project is built in small milestones. Each ends with something that really w
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 | M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
-| M10 | A new semester: add the new courses, retire the finished ones | 🟡 Step 1 done 2026-12-04 (retired pages checked weekly, `run-sources`, D72); step 2 (the two commands) next |
+| M10 | A new semester: add the new courses, retire the finished ones | 🟡 Steps 1–2 done 2026-12-04 (retired pages checked weekly, `run-sources`, D72; `course-retire`, `--accept-proposal`, D73); step 3 (teaching period) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -240,7 +240,7 @@ Why: today a source can never be removed, and every run checks every course page
    - A retired school page is checked **once a week** instead of every day, so exam dates and resit news still arrive (decision R1). Its teachers' mail stays active.
    - A new read-only command, `run-sources`, lists the sources due today, so a run never has to work this out from the config. `school-attended` and the run procedure use it.
    - In the report, a retired source has its own short line. It never makes a run partial, and it earns "no updates" only on the days it is checked.
-2. **Two commands for the user's two wishes.**
+2. **Two commands for the user's two wishes.** ✅ 2026-12-04 (D73, `semester.py`, `tests/test_semester.py`).
    - `course-retire --course <id>` (and `--undo`) writes the new config through `config-update`, keeping the old file next to it.
    - `config-update --accept-proposal` takes `school-setup`'s proposed course list and teacher list. It shows what is added, makes them the config, and keeps the old files. Nothing is ever removed.
 3. **The semester is known.** `school-setup` keeps each course's teaching period from the portal's course list (`teachingPeriod`), if the portal gives it. When a course's period and its exam session are over, the report suggests retiring it, but never retires it by itself (decision R2).

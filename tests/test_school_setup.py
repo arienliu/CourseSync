@@ -140,7 +140,7 @@ class SetupCase(unittest.TestCase):
         self.assertEqual(proposed["sources"][:len(old["sources"])], old["sources"])   # everything kept, in order
         self.assertEqual([s["source_id"] for s in proposed["sources"][len(old["sources"]):]],
                          ["polito_robotics_2026_27", "mail_robotics_2026_27"])
-        self.assertIn("config-update --file config/sources.proposed.local.json", result["next"][0])   # the CLI flag is --file
+        self.assertIn("config-update --accept-proposal", result["next"][0])   # M10: the proposal is added by one command
         self.assertEqual(self.run_setup(portal)["written"]["sources"], "config/sources.proposed-2.local.json")   # a new name, never a replacement
 
     def test_module_added_later_joins_its_parent(self):

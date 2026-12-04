@@ -100,7 +100,7 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 - `left_out`：它无法确认的内容，以及原因。`other_year` 表示这门课去年的页面，可以忽略。如果你上的某门课没有出现，可以手动添加（见下面的*手动填写*）。
 - `names_to_check`：它无法确定如何拆分成名和姓的老师名字。请在 `config\mail.local.json` 中改正。
 
-如果你已经有 `config\sources.local.json`，它永远不会被替换：建议的内容会写进一个新文件 `config\sources.proposed.local.json`（新的老师写进 `config\mail.proposed.local.json`），Claude 可以给你看它会添加什么。如果你的旧文件里还有 `REPLACE_WITH_ID`，`school-setup` 会以 `config_has_placeholders` 停下：把那个文件移出 `config` 文件夹（或改名），然后重新运行 `school-setup`。
+如果你已经有 `config\sources.local.json`，它永远不会被替换：建议的内容会写进一个新文件 `config\sources.proposed.local.json`（新的老师写进 `config\mail.proposed.local.json`），`config-update --accept-proposal` 会显示它要添加的内容（新课程、它们的页面和老师；不会删除或改动任何东西）。`config-update --accept-proposal --apply` 会把它们加进去，并把你的旧文件保留在新文件旁边。如果你的旧文件里还有 `REPLACE_WITH_ID`，`school-setup` 会以 `config_has_placeholders` 停下：把那个文件移出 `config` 文件夹（或改名），然后重新运行 `school-setup`。
 
 **a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会参照 `config\sources.polito-2026-27.example.json` 里的 Drive 来源添加一个，填入你的文件夹 ID，并把这些提交文件夹写进 `blocked_folders`，这样其他学生上传的文件永远不会被收集。
 

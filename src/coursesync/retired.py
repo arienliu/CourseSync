@@ -27,7 +27,7 @@ def retired_on(source):
     if source.get("kind") == "polito_mail":
         raise Rejected("retired_not_for_mail")   # mail stays active; remove the teachers from mail.local.json instead
     try:
-        if type(value) is not str or len(value) != 10:
+        if type(value) is not str or date.fromisoformat(value).isoformat() != value:   # only YYYY-MM-DD (not 2027-W07-6)
             raise ValueError
         return date.fromisoformat(value)
     except ValueError:

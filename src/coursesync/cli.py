@@ -98,6 +98,13 @@ def main():
     cfgup = sub.add_parser("config-update", help="Accept a deliberate change to the config file; identity changes are refused; dry run unless --apply")
     cfgup.add_argument("--file", default="config/sources.local.json")
     cfgup.add_argument("--apply", action="store_true", help="Accept the change (default: only show what changed)")
+    cfgup.add_argument("--accept-proposal", action="store_true",
+                       help="Add the new courses and teachers from school-setup's newest proposal; nothing is removed; old files kept")
+    retire = sub.add_parser("course-retire", help="Check a finished course's pages only once a week (its mail stays); dry run unless --apply")
+    retire.add_argument("--course", required=True, help="A course_id from the config's courses list")
+    retire.add_argument("--undo", action="store_true", help="Make the course active again")
+    retire.add_argument("--date", help="The retirement day, YYYY-MM-DD (default: today)")
+    retire.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
     folders = sub.add_parser("drive-folders", help="List held Drive folders and decisions; with --decide, record one (a single file can be blocked too)")
     folders.add_argument("--source", required=True); folders.add_argument("--folder")
     folders.add_argument("--decide", choices=("collect", "block")); folders.add_argument("--by", choices=("user", "claude"))
@@ -209,9 +216,16 @@ def main():
         elif args.command == "prepare":
             from .prepare import prepare
             result = prepare(root, limit=args.limit, retry_problems=args.retry_problems, redo=args.redo)
+        elif args.command == "config-update" and args.accept_proposal:
+            from .semester import accept_proposal
+            if args.file != "config/sources.local.json": raise Rejected("accept_proposal_uses_the_config_file")
+            result = accept_proposal(root, apply=args.apply)
         elif args.command == "config-update":
             from .config_update import config_update
             result = config_update(root, args.file, apply=args.apply)
+        elif args.command == "course-retire":
+            from .semester import course_retire
+            result = course_retire(root, args.course, undo=args.undo, day=args.date, apply=args.apply)
         elif args.command == "revise-policies":
             from .policies import revise_policies
             result = revise_policies(root, apply=args.apply)
