@@ -100,6 +100,17 @@ def main():
     cfgup.add_argument("--apply", action="store_true", help="Accept the change (default: only show what changed)")
     cfgup.add_argument("--accept-proposal", action="store_true",
                        help="Add the new courses and teachers from school-setup's newest proposal; nothing is removed; old files kept")
+    dadd = sub.add_parser("drive-add", help="Add a public Google Drive folder with its hand-in folders blocked; dry run unless --apply")
+    dadd.add_argument("--link", required=True, help="The folder's link (or its ID)")
+    dadd.add_argument("--course", required=True, help="A course_id from the config's courses list")
+    dadd.add_argument("--hand-in", action="append", default=[], help="A folder where students hand in work (never opened); repeat for each")
+    dadd.add_argument("--no-hand-in", action="store_true", help="Say the folder has no hand-in folders")
+    dadd.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
+    for name, verb in (("teacher-add", "Add a teacher whose mail is kept"), ("teacher-remove", "Stop keeping a teacher's future mail")):
+        tp = sub.add_parser(name, help=verb + " (config/mail.local.json); dry run unless --apply")
+        tp.add_argument("--first", required=True); tp.add_argument("--last", required=True)
+        tp.add_argument("--course", required=True, help="A course_id from the config's courses list")
+        tp.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
     retire = sub.add_parser("course-retire", help="Check a finished course's pages only once a week (its mail stays); dry run unless --apply")
     retire.add_argument("--course", required=True, help="A course_id from the config's courses list")
     retire.add_argument("--undo", action="store_true", help="Make the course active again")
@@ -223,6 +234,12 @@ def main():
         elif args.command == "config-update":
             from .config_update import config_update
             result = config_update(root, args.file, apply=args.apply)
+        elif args.command == "drive-add":
+            from .edits import drive_add
+            result = drive_add(root, args.link, args.course, args.hand_in, args.no_hand_in, apply=args.apply)
+        elif args.command in ("teacher-add", "teacher-remove"):
+            from .edits import teacher_add, teacher_remove
+            result = (teacher_add if args.command == "teacher-add" else teacher_remove)(root, args.first, args.last, args.course, apply=args.apply)
         elif args.command == "course-retire":
             from .semester import course_retire
             result = course_retire(root, args.course, undo=args.undo, day=args.date, apply=args.apply)

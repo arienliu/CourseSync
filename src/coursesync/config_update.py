@@ -7,7 +7,8 @@ collected. Dry run unless apply=True; every accepted change is logged with both 
 """
 import os
 from contextlib import contextmanager
-from .common import Rejected, encoded, parse, sha, now, uid
+from types import SimpleNamespace
+from .common import Paths, Rejected, encoded, parse, sha, now, uid
 from .guard import Mutex
 from .ledger import Ledger
 
@@ -112,7 +113,8 @@ def keep_and_write(paths, relative, new_bytes):
 
 @contextmanager
 def idle_ledger(root):
-    """The ledger under the project lock, with no run in progress (needed to change the config or the teacher list)."""
+    """The ledger under the project lock, with no run in progress (needed to change the config or the teacher list).
+    Yields None before the first run, when there is no ledger yet (the config is then not recorded anywhere)."""
     from .runs import active_run
     mutex = Mutex(root)
     if not mutex.acquired:
@@ -120,9 +122,14 @@ def idle_ledger(root):
         raise Rejected("project_mutex_busy")
     ledger = None
     try:
+        if active_run(Paths(root)):
+            raise Rejected("config_update_requires_idle_ledger")
+        if not Paths(root).inside("data/state.sqlite3").exists():
+            yield None
+            return
         ledger = Ledger(root)
         owner = ledger.one("SELECT normal_closed FROM ownership", required=False)
-        if (owner and not owner["normal_closed"]) or active_run(ledger.paths):
+        if owner and not owner["normal_closed"]:
             raise Rejected("config_update_requires_idle_ledger")
         yield ledger
     finally:
@@ -130,12 +137,29 @@ def idle_ledger(root):
         mutex.close()
 
 
-def change_config(ledger, relative, new_bytes, based_on, apply=False):
+def unrecorded_change(paths, relative, new_bytes, based_on, apply):
+    """Before the first run nothing has recorded the config, so there is nothing to accept: the new file is checked
+    like every run checks it and written (the old one kept); the first run records it."""
+    old = paths.input(relative).read_bytes()
+    if sha(old) != based_on:
+        raise Rejected("config_changed_meanwhile")
+    Ledger.check_config_shape(SimpleNamespace(paths=paths), parse(new_bytes))
+    out = {"config": relative, "recorded_by_a_run": False, "changed": new_bytes != old, "applied": False}
+    if apply and out["changed"]:
+        out["old_file_kept_as"], _ = keep_and_write(paths, relative, new_bytes)
+        out["applied"] = True
+    return out
+
+
+def change_config(ledger, relative, new_bytes, based_on, apply=False, paths=None):
     """Plan, and with `apply` make, a change to the config file that the program itself writes (course-retire,
     --accept-proposal); the caller holds `idle_ledger`. `based_on` is the fingerprint of the bytes the change was made
     from: the file must still be exactly that, and be the accepted config. The old file is kept next to it, the new one
     is written and accepted like `config-update --apply`. If accepting fails before the ledger changed, the old bytes
-    go back; if the ledger already took the new config, the new file stays, so the two always agree."""
+    go back; if the ledger already took the new config, the new file stays, so the two always agree.
+    `ledger` None (or a ledger no run has registered a config in): see unrecorded_change; `paths` is then needed."""
+    if ledger is None or not ledger.db.execute("SELECT 1 FROM sources LIMIT 1").fetchone():
+        return unrecorded_change(paths or ledger.paths, relative, new_bytes, based_on, apply)
     revision, _ = accepted_config(ledger)
     current = sha(ledger.paths.input(relative).read_bytes())
     if current != revision:

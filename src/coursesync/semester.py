@@ -50,7 +50,7 @@ def course_retire(root, course, undo=False, day=None, apply=False, config=CONFIG
     if not changed:
         return {**out, "applied": False, "reason": "nothing_to_change"}
     with idle_ledger(root) as ledger:
-        return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply)}
+        return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, Paths(root))}
 
 
 def latest(paths, proposed):
@@ -100,7 +100,7 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
                     same["teaching_period"] = s["teaching_period"]; out.setdefault("periods_added", []).append(s["source_id"])
             if out["sources_added"] or out["courses_added"] or out.get("periods_added"):
                 # Checks the whole new config and refuses any clash before anything is written, teachers included.
-                plan = change_config(ledger, config, encode(cfg), sha(raw), apply)
+                plan = change_config(ledger, config, encode(cfg), sha(raw), apply, paths)
                 out.update(applied=plan["applied"], plan=plan)
 
         if mail_proposal and paths.inside(mail_config).is_file():

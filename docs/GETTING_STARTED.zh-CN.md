@@ -102,9 +102,9 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 
 如果你已经有 `config\sources.local.json`，它永远不会被替换：建议的内容会写进一个新文件 `config\sources.proposed.local.json`（新的老师写进 `config\mail.proposed.local.json`），`config-update --accept-proposal` 会显示它要添加的内容（新课程、它们的页面和老师；不会删除或改动任何东西）。`config-update --accept-proposal --apply` 会把它们加进去，并把你的旧文件保留在新文件旁边。如果你的旧文件里还有 `REPLACE_WITH_ID`，`school-setup` 会以 `config_has_placeholders` 停下：把那个文件移出 `config` 文件夹（或改名），然后重新运行 `school-setup`。
 
-**a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会参照 `config\sources.polito-2026-27.example.json` 里的 Drive 来源添加一个，填入你的文件夹 ID，并把这些提交文件夹写进 `blocked_folders`，这样其他学生上传的文件永远不会被收集。
+**a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会运行 `drive-add --link <链接> --course <course_id> --hand-in <文件夹>`（每个提交文件夹一个 `--hand-in`；如果没有，就用 `--no-hand-in`）：它先显示要添加什么，只有加上 `--apply` 才会添加，并保留你的旧文件。提交文件夹永远不会被打开，所以其他学生上传的文件永远不会被收集；之后新出现的文件夹会先暂缓，由你决定。
 
-**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。程序只能自动找到每个课程页面的主讲老师。如果也想保存合作讲师和助教的邮件，就把他们加进去：名（first）、姓（last），以及你课程列表里的 `course_id`。如果完全不需要邮件功能，就在第 4 步之前让 Claude 把 `sources.local.json` 里所有 `mail_…` 来源删掉。
+**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。程序只能自动找到每个课程页面的主讲老师。如果也想保存合作讲师和助教的邮件，就说 "add teacher <名> <姓> to <课程>"：Claude 会运行 `teacher-add --first <名> --last <姓> --course <course_id>`（然后加上 `--apply`；如果这门课还没有邮件来源，它也会一起添加）。`teacher-remove` 会停止保存某位老师今后的邮件；已经保存的邮件保留。旧名单总会保留在新名单旁边。如果完全不需要邮件功能，就在第 4 步之前让 Claude 把 `sources.local.json` 里所有 `mail_…` 来源删掉。
 
 **需要时手动填写。** 如果 `school-setup` 漏掉了你的某门课，就让 Claude 把它加进你的列表。只有当 `school-setup` 完全无法使用（因为门户改版而带着 `reason_code` 停下）时，才自己写列表：把 `config\sources.polito-2026-27.example.json` 复制为 `config\sources.local.json`，把 `config\mail.example.json` 复制为 `config\mail.local.json`（把其中的 `collect_from` 设为今天），只保留你的课，并把每个 `REPLACE_WITH_ID` 换成那门课页面的编号。编号在课程标题下方的下拉框里（"Links to course pages from other academic years"）：在它上面点右键，选择**检查**（Inspect），在 `<option … selected …>` 那一行读出 `to_inc=` 后面的数字。同一个班的学生编号相同。Claude 可以和你一起做。
 
@@ -227,6 +227,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `unknown_course`、`course_has_no_school_or_drive_source`、`invalid_retired_date`、`retired_not_for_mail` | `course-retire` 收到了它无法使用的课程或日期 | 使用课程列表中的 `course_id`，日期写成 YYYY-MM-DD；邮件从不退休（§6.1） |
 | `no_proposal_found`、`accept_proposal_uses_the_config_file` | 还没有 `school-setup` 的建议文件，或者 `--accept-proposal` 和 `--file` 一起用了 | 先运行 `school-setup`；`--accept-proposal` 总是使用你的课程列表 |
 | `config_added_but_teacher_list_not_written`、`config_file_not_restored` | 配置改动只完成了一半（例如文件正被另一个程序打开） | 关闭正在使用这个文件的程序，再运行同一个命令；你的旧文件保留在旁边 |
+| `say_the_hand_in_folders`、`blocked_folders_invalid` | `drive-add` 需要写出提交文件夹（或用 `--no-hand-in`），每个只写一次，不能含 `/` | 按 Drive 里显示的名字写出每个学生提交作业的文件夹 |
+| `not_a_drive_folder_link`、`drive_folder_already_added`、`course_already_has_a_drive_folder` | 链接不是 Drive *文件夹*链接，或这个文件夹或这门课已经添加过 | 在 Drive 里复制文件夹链接（共享 → 复制链接）；每门课一个 Drive 文件夹 |
+| `drive_folder_needs_a_resource_key` | 链接里有 `resourcekey=`（一种较旧的共享链接），CourseSync 暂时无法列出 | 请老师给一个新的"知道链接的任何人"链接，或报告这个问题 |
+| `invalid_mail_teacher`、`teacher_not_found`、`teacher_list_would_be_empty` | 老师的名和姓各需至少 2 个字母；名单上没有这个名字；或名单会变空 | 检查拼写；如果想停止所有邮件，请直接问 Claude |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。
