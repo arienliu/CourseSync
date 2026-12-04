@@ -6,8 +6,8 @@
 
 Each is looked for, in this order: its environment variable (COURSESYNC_PDFINFO, …), the folder of another Poppler
 program whose variable is set (Poppler ships them together), the system path (never the current folder), then the usual
-install folders (winget's Poppler folder, Program Files, and `D:\\Apps`, where the author keeps them: to be dropped once the
-author's computer sets COURSESYNC_SOFFICE instead). A missing tool stops the command with `tool_missing` and the
+install folders (winget's Poppler folder, Program Files). Tools kept anywhere else are given by their variable (the
+author's computer sets COURSESYNC_PDFINFO and COURSESYNC_SOFFICE). A missing tool stops the command with `tool_missing` and the
 install command; it is never recorded as a file that could not be read. `check-tools` lists what was found.
 """
 import glob
@@ -68,8 +68,8 @@ def places(name):
             found += [os.path.join(pf, "WinGet", "Links", exe),
                       os.path.join(pf, "WinGet", "Packages", "oschwartz10612.Poppler_*", "poppler-*", "Library", "bin", exe),
                       os.path.join(pf, "poppler*", "Library", "bin", exe), os.path.join(pf, "poppler*", "bin", exe)]
-        return found + [os.path.join(r"D:\Apps\Poppler", "poppler-*", "Library", "bin", exe)]   # the author's folder (see the docstring)
-    return [os.path.join(pf, "LibreOffice", "program", exe) for pf in program_files] + [os.path.join(r"D:\Apps\LibreOffice", "program", exe)]
+        return found
+    return [os.path.join(pf, "LibreOffice", "program", exe) for pf in program_files]
 
 
 def which(program):

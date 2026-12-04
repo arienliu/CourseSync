@@ -231,8 +231,8 @@ Schema **v3** (2026-10-20) added the `purges` table: one unchangeable row per de
 | School access | **Playwright + installed Chrome**, dedicated profile | Handles single sign-on like a real browser; downloads to exact paths | AI agent in Chrome (failed, D7); copying cookies (unsafe) |
 | Drive access | **Plain HTTPS** to the public folder | Shared "anyone with the link" — no login | Drive API key (exact checksums; optional later) |
 | Reading PDFs and images | **Claude Code opens them directly** | Sees text *and* pictures; no extra tools | Rendering every page with Poppler first (only if direct reading fails) |
-| Page counts | **Poppler `pdfinfo`** (`D:\Apps\Poppler`) | Exact page count, so coverage can be checked | — |
-| Word / PowerPoint | **LibreOffice** (`D:\Apps\LibreOffice\program\soffice.exe`) → PDF | Then read like any PDF | — |
+| Page counts | **Poppler `pdfinfo`** (found by `tools.py`; `COURSESYNC_PDFINFO` if elsewhere) | Exact page count, so coverage can be checked | — |
+| Word / PowerPoint | **LibreOffice** `soffice` (found by `tools.py`; `COURSESYNC_SOFFICE` if elsewhere) → PDF | Then read like any PDF | — |
 | Knowledge storage | **Markdown wiki** with generated indexes | Readable by you and by Claude; searchable; no database or embeddings needed at this size | Vector database / RAG (needed only for far larger collections) |
 | Wiki history | **Local Git** in `data/wiki/` | Undo any bad edit; see what changed | No history (mistakes could spread unseen) |
 | Library | **NTFS hard links**, read-only | Browsable names, no extra disk space | Copies (≈ doubles the space) |
