@@ -13,6 +13,7 @@ import os
 import shutil
 from functools import lru_cache
 from pathlib import Path
+from . import system
 from .common import Rejected
 
 POPPLER = "winget install --id oschwartz10612.Poppler --exact"
@@ -22,10 +23,33 @@ TOOLS = {
     "pdftoppm": {"env": "COURSESYNC_PDFTOPPM", "exe": "pdftoppm.exe", "package": "Poppler", "install": POPPLER},
     "soffice": {"env": "COURSESYNC_SOFFICE", "exe": "soffice.com", "package": "LibreOffice", "install": LIBREOFFICE},
 }
+# macOS (M12, untested on a Mac): Homebrew installs Poppler's programs and LibreOffice's app.
+MAC_INSTALL = {"Poppler": "brew install poppler", "LibreOffice": "brew install --cask libreoffice"}
+
+
+def exe(name):
+    """The program's file name: `pdfinfo.exe` on Windows, `pdfinfo` on macOS."""
+    return TOOLS[name]["exe"] if system.WINDOWS else TOOLS[name]["exe"].split(".")[0]
+
+
+def install(name):
+    """The command that installs the tool on this system."""
+    package = TOOLS[name]["package"]
+    return TOOLS[name]["install"] if system.WINDOWS else MAC_INSTALL[package]
+
+
+def mac_places(name):
+    """Homebrew's folders (Apple silicon, then Intel) and the LibreOffice app, in the system or the user's Applications."""
+    if TOOLS[name]["package"] == "Poppler":
+        return [os.path.join(base, exe(name)) for base in ("/opt/homebrew/bin", "/usr/local/bin")]
+    return [os.path.join(apps, "LibreOffice.app", "Contents", "MacOS", "soffice")
+            for apps in ("/Applications", os.path.join(str(Path.home()), "Applications"))]
 
 
 def places(name):
     """Glob patterns of the usual install folders, most likely first."""
+    if not system.WINDOWS:
+        return mac_places(name)
     exe = TOOLS[name]["exe"]
     local = os.environ.get("LOCALAPPDATA", "")
     program_files = [p for p in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"), r"C:\Program Files") if p]
@@ -50,7 +74,7 @@ def find(name):
         if not Path(chosen).is_file():
             raise Rejected("tool_missing", f"{spec['env']} is set to {chosen}, which does not exist")
         return chosen
-    on_path = shutil.which(spec["exe"])
+    on_path = shutil.which(exe(name))
     if on_path:
         return on_path
     for pattern in places(name):
@@ -65,8 +89,8 @@ def require(name):
     path = find(name)
     if path is None:
         spec = TOOLS[name]
-        raise Rejected("tool_missing", f"{spec['package']} is not installed ({spec['exe']} not found). Install it with: "
-                                       f"{spec['install']} , open a new PowerShell window, then run check-tools")
+        raise Rejected("tool_missing", f"{spec['package']} is not installed ({exe(name)} not found). Install it with: "
+                                       f"{install(name)} , open {system.new_window()}, then run check-tools")
     return path
 
 
@@ -80,5 +104,5 @@ def check_tools():
         except Rejected as e:
             found[name] = None; missing.append({"tool": name, "problem": e.detail}); continue
         if found[name] is None:
-            missing.append({"tool": name, "package": spec["package"], "install": spec["install"]})
+            missing.append({"tool": name, "package": spec["package"], "install": install(name)})
     return {"ok": not missing, "found": found, "missing": missing}

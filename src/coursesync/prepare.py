@@ -27,9 +27,10 @@ from xml.etree import ElementTree
 from .common import Rejected, encoded, member_paths, now, uid
 from .storage import MAX_FILE, MAX_GENERATED, policy_for
 from . import tools
+from .system import app_data
 
 MANIFEST = "manifest.json"
-LO_PROFILE = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CourseSync" / "libreoffice-profile"
+LO_PROFILE = (app_data() or Path.home()) / "CourseSync" / "libreoffice-profile"   # system.py: Windows as before
 NEEDS_PREPARE = ("word", "powerpoint", "excel", "zip", "epub", "illustrator", "large-pdf")
 PAGE_PIXELS = 2000   # long side of a page picture in a smaller copy of a large PDF
 PART_CHARS = 3000   # an EPUB has no fixed pages: about one printed page of text per part

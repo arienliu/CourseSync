@@ -91,7 +91,7 @@ def system():
         playwright = metadata.version("playwright")
     except metadata.PackageNotFoundError:
         playwright = None
-    return {"windows": platform.system() == "Windows", "os_version": platform.version(),
+    return {"windows": platform.system() == "Windows", "macos": platform.system() == "Darwin", "os_version": platform.version(),
             "python": platform.python_version(), "python_64bit": sys.maxsize > 2 ** 32,
             "in_venv": sys.prefix != sys.base_prefix, "playwright": playwright}
 
@@ -103,7 +103,9 @@ def folder(root):
         value = os.environ.get(name)
         if value and Path(value).is_absolute():
             synced.append(Path(value))
-    local = os.environ.get("LOCALAPPDATA")
+    from .system import app_data
+    local = app_data()   # Windows: %LOCALAPPDATA%; macOS: ~/Library/Application Support
+    local = str(local) if local else None
     return {"path_length": len(str(root)), "path_is_ascii": ascii_only(str(root)),
             "inside_onedrive": any(root.is_relative_to(p.resolve()) for p in synced if p.exists()),
             "localappdata_set": bool(local), "localappdata_is_ascii": ascii_only(local) if local else None,
@@ -123,11 +125,15 @@ def tools():
 
 
 def chrome():
-    """Where Playwright's `channel="chrome"` looks on Windows; only whether it is there."""
-    bases = [os.environ.get(k) for k in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)")]
-    found = any(Path(b, "Google", "Chrome", "Application", "chrome.exe").is_file() for b in bases if b)
-    local = os.environ.get("LOCALAPPDATA")
-    profile = bool(local) and Path(local, "CourseSync", "school-profile").is_dir()
+    """Where Playwright's `channel="chrome"` looks (Windows; macOS: the app in /Applications); only whether it is there."""
+    from .system import WINDOWS, app_data
+    if WINDOWS:
+        bases = [os.environ.get(k) for k in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)")]
+        found = any(Path(b, "Google", "Chrome", "Application", "chrome.exe").is_file() for b in bases if b)
+    else:
+        found = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome").is_file()
+    local = app_data()
+    profile = local is not None and (local / "CourseSync" / "school-profile").is_dir()
     return {"chrome_found": found, "school_profile_exists": profile}
 
 

@@ -14,8 +14,8 @@ from .service import Service
 
 def process_birth(pid):
     if os.name != "nt":
-        try: return Path(f"/proc/{pid}/stat").read_text().split()[21]
-        except FileNotFoundError: return None
+        from .system import unix_process_birth
+        return unix_process_birth(pid)   # Linux /proc; macOS `ps` (M12, untested on a Mac)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
     kernel.OpenProcess.restype = ctypes.c_void_p
@@ -68,7 +68,7 @@ class Mutex:
             self.abandoned = result == 0x80
             if result not in (0, 0x80, 0x102): raise Rejected("mutex_wait_failed")
         else:
-            # Development fallback; the supported/tested deployment is Windows.
+            # macOS (M12, untested on a Mac) and development: a lock file held for the process's lifetime.
             import fcntl
             lock = Path(root) / "data" / "guard.lock"
             lock.parent.mkdir(parents=True, exist_ok=True)

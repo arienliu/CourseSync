@@ -21,7 +21,7 @@ The project is built in small milestones. Each ends with something that really w
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
 | M10 | A new semester: add the new courses, retire the finished ones | ✅ Done 2026-12-04 on synthetic data: retired courses checked weekly (`run-sources`, D72), `course-retire` and `config-update --accept-proposal` (D73), the report's retire suggestion (D74), a year rehearsal test, guide §6.1. Not yet tried on the real portal at a semester change |
 | M11 | No hand-editing: the Drive folder and teachers by command | ✅ 2026-12-04 (`drive-add`, `teacher-add`, `teacher-remove` D76; co-lecturers and tutors from the course guide D77; `course-add`, `source-remove` D78) |
-| M12 | Mac support | 📝 Proposed 2026-12-04, waits for the user's go: no Mac here to test on |
+| M12 | Mac support | 🟡 Approved 2026-12-04; step 1 done (`system.py`, D79); the Mac side stays untested until a Mac user tries it |
 
 ## M1 — Ledger and file import ✅
 
@@ -271,9 +271,9 @@ Why: a hand edit can drop a hand-in folder (other students' uploads would be col
 
 **Done when:** on synthetic data a student can add a Drive folder and change the teacher list with commands only; every change is checked, shown first, and keeps the old file; the author's config works unchanged.
 
-## M12 — Mac support 📝
+## M12 — Mac support 🟡
 
-**Proposed 2026-12-04, not approved.** The last big barrier for "any PoliTo student" ([PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md)). Read-only inventory of what is Windows-only today:
+**Approved by the user 2026-12-04** ("Yes, build M12"). The last big barrier for "any PoliTo student" ([PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md)). Read-only inventory of what is Windows-only today:
 
 | Piece | Today | On a Mac |
 | --- | --- | --- |
@@ -287,7 +287,7 @@ Why: a hand edit can drop a hand-in folder (other students' uploads would be col
 
 Already fine on a Mac: hard links (library), the no-replace file write, Chrome through Playwright, the Claude desktop app's scheduled task.
 
-1. **A platform layer** (`platform.py`): the profile folder, the crash check and the tool search per system; Windows behaviour unchanged, proved by the existing tests. Testable here.
+1. ✅ 2026-12-04 (D79) **A platform layer** (`system.py`, since Python already has a `platform`): the profile folder, the crash check and the tool search per system; Windows behaviour unchanged, proved by the existing tests. Testable here.
 2. **`setup.sh` and `setup-check` on macOS.** Written here; **untested until a Mac user tries it** (like M8's testers).
 3. **Both guides with Mac steps** (Terminal commands next to PowerShell ones).
 

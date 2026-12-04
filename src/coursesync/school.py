@@ -64,10 +64,11 @@ def settings_for(root, configuration_ref, source_id):
 
 def profile_directory(root):
     """Only our fixed profile is allowed. Never inspect Chrome's other files."""
-    local = os.environ.get("LOCALAPPDATA")
-    if not local or not Path(local).is_absolute():
+    from .system import app_data
+    local = app_data()   # %LOCALAPPDATA% on Windows; ~/Library/Application Support on macOS (M12, untested on a Mac)
+    if local is None:
         raise Rejected("local_appdata_unavailable")
-    candidate = Path(local) / "CourseSync" / "school-profile"
+    candidate = local / "CourseSync" / "school-profile"
     for part in (candidate, *candidate.parents):
         if part.is_symlink() or (part.exists() and getattr(part, "is_junction", lambda: False)()):
             raise Rejected("school_profile_redirected")
