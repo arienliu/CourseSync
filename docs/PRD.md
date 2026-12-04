@@ -50,7 +50,7 @@ Each requirement has an ID so tests and decisions can point to it. The VISION se
 - **R11 — What is read.** Every readable file — PDF, Word, PowerPoint, Excel, teacher images, Google Docs/Sheets/Slides, readable members of ZIP files — is read **completely**: every page or slide, text *and* pictures. *(V5)*
 - **R12 — What is not read.** Save-only files (DWG and other CAD, GIS data, point clouds, fonts, InDesign, videos) are kept but not read. *(V6)*
 - **R13 — Read once.** A file whose content has not changed is never read again. *(V7)*
-- **R14 — Facts with sources.** Every fact (requirement, deadline, rule) says where it came from: file + page, or announcement + date. *(V24)*
+- **R14 — Facts with sources.** Every fact (requirement, deadline, rule) says where it came from: file + page, announcement + date, or the user's answer in chat + date (`answers.md`, D75). *(V24)*
 - **R15 — No invention.** Unknown or unclear dates stay "unclear". A deadline is never guessed. *(V25)*
 - **R16 — Backlog.** The ~230 readable files already downloaded are brought into the wiki gradually, most useful first: announcements, assignment briefs and course rules, then lecture slides, reference books last. *(Decision A)*
 
