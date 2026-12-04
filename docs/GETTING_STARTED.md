@@ -143,6 +143,15 @@ Open Claude Code in the folder and say **run CourseSync** again. Only new and ch
 
 To run it automatically every morning, create a scheduled task in the Claude desktop app with the prompt `run CourseSync`, set to **Auto** permission mode. Details are in [DAILY_RUN.md](DAILY_RUN.md).
 
+### 6.1 A new semester
+
+When a semester ends (February, and again in summer) you do two things, by asking Claude. Each command first shows what it would change; only `--apply` changes anything, and your old file is always kept next to the new one (`config\sources.old-<time>.local.json`). Nothing you collected is ever deleted.
+
+1. **Add the new courses.** Say *"find my new courses"*. Claude runs `school-setup` (one Chrome window: sign in to PoliTo), then `config-update --accept-proposal`, which shows the new courses, their pages and teachers. Check them, then say *"add them"*: Claude runs it again with `--apply`. It only adds new courses, and each course page's semester (so the report can tell when a course is over); nothing is removed.
+2. **Retire the finished ones.** Once a course's semester and its exams are over, the daily report says *"These courses seem to be over"* (if the portal told CourseSync the semester). Say *"retire <course>"*: Claude runs `course-retire --course <id>`, then with `--apply`. A retired course is checked **once a week** instead of every day, so exam results and resit dates still arrive; its teachers' e-mail still comes every day; its wiki pages, files and library stay where they are. A course with modules (like a studio) retires all its modules. Changed your mind? *"make <course> active again"* runs `course-retire --course <id> --undo`, then with `--apply`.
+
+The report gives a retired course one short line on the days it is not checked (*"retired — checked weekly, last checked …"*); that never counts as a problem.
+
 ## 7. Browse it (optional)
 
 - `data\reports\LATEST.md` is the newest report.
@@ -211,6 +220,13 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `venv_failed`, `pip_install_failed` | The private environment could not be made, or the package could not be downloaded | Check your internet connection; delete the `.venv` folder and run setup again |
 | `winget_not_found` | Windows' installer `winget` is missing (older Windows 10) | Install **App Installer** from the Microsoft Store, or install the tools by hand (step 2) |
 | `setup_check_failed`, `tests_failed` | The program's own checks failed on your computer | Report it with `support-info` (§10) |
+| `config_update_requires_idle_ledger`, `project_mutex_busy` | A run (or another CourseSync command) is going on | Wait until it has finished, then try again |
+| `config_identity_change_refused` | The change would alter what an existing course page or folder is | Report it with `support-info` (§10) |
+| `no_school_page_due_today` | Every school page is retired and was checked less than a week ago | Nothing to do; the next weekly check comes by itself (§6.1) |
+| `config_has_unaccepted_changes`, `config_changed_meanwhile` | Your course list was edited by hand and not accepted, or changed while the command ran | Ask Claude to show you the change (`config-update`, which changes nothing) and say whether to keep it; then try again |
+| `unknown_course`, `course_has_no_school_or_drive_source`, `invalid_retired_date`, `retired_not_for_mail` | `course-retire` was given a course or date it can't use | Use a `course_id` from your course list and a date as YYYY-MM-DD; e-mail is never retired (§6.1) |
+| `no_proposal_found`, `accept_proposal_uses_the_config_file` | There is no proposal from `school-setup` yet, or `--file` was given with `--accept-proposal` | Run `school-setup` first; `--accept-proposal` always uses your course list |
+| `config_added_but_teacher_list_not_written`, `config_file_not_restored` | A config change went only half through (for example, the file was open in another program) | Close other programs that use the file and run the same command again; your old file is kept next to it |
 | `storage_or_contract_error`, anything else | Something unexpected | Report it with `support-info` (§10) |
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).

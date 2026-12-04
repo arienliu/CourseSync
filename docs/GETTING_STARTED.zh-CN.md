@@ -143,6 +143,15 @@ Claude 会阅读 [`CLAUDE.md`](../CLAUDE.md) 和 [`DAILY_RUN.md`](DAILY_RUN.md)�
 
 如果想每天早上自动运行，可以在 Claude 桌面应用里创建一个定时任务（scheduled task），提示词写 `run CourseSync`，权限模式设为 **Auto**。详见 [DAILY_RUN.md](DAILY_RUN.md)。
 
+### 6.1 新学期
+
+一个学期结束时（二月，以及夏天），你只需要请 Claude 做两件事。每个命令都会先显示它要改什么；只有加上 `--apply` 才会真正改动，而且你的旧文件总会保留在新文件旁边（`config\sources.old-<时间>.local.json`）。你收集到的任何东西都不会被删除。
+
+1. **添加新课程。** 说 *"find my new courses"*。Claude 会运行 `school-setup`（打开一个 Chrome 窗口：在里面登录 PoliTo），再运行 `config-update --accept-proposal`，它会显示新课程、它们的页面和老师。检查无误后说 *"add them"*：Claude 会加上 `--apply` 再运行一次。它只会添加新课程，以及每个课程页面的学期（这样报告才能知道课程何时结束）；不会删除任何东西。
+2. **让结束的课程"退休"。** 一门课的学期和考试都结束后，每日报告会写 *"These courses seem to be over"*（前提是门户网站告诉了 CourseSync 学期）。说 *"retire <课程>"*：Claude 会运行 `course-retire --course <id>`，然后加上 `--apply`。退休的课程**每周**检查一次，而不是每天，所以考试成绩和补考日期仍然能收到；它老师的邮件仍然每天收取；它的 wiki 页面、文件和资料库都留在原处。有模块的课程（比如设计课 studio）会连同所有模块一起退休。改主意了？说 *"make <课程> active again"*，会先运行 `course-retire --course <id> --undo`，再加上 `--apply`。
+
+报告中，退休课程在不检查的日子只有一行简短说明（*"retired — checked weekly, last checked …"*）；这从不算作问题。
+
 ## 7. 浏览结果（可选）
 
 - `data\reports\LATEST.md` 是最新的报告。
@@ -211,6 +220,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `venv_failed`、`pip_install_failed` | 无法创建独立环境，或者无法下载依赖包 | 检查网络连接；删掉 `.venv` 文件夹，再运行一次 setup |
 | `winget_not_found` | 缺少 Windows 的安装工具 `winget`（较旧的 Windows 10） | 从 Microsoft Store 安装 **App Installer**，或者手动安装这两个工具（第 2 步） |
 | `setup_check_failed`、`tests_failed` | 程序自己的检查在你的电脑上失败了 | 用 `support-info` 报告（§10） |
+| `config_update_requires_idle_ledger`、`project_mutex_busy` | 一次运行（或另一个 CourseSync 命令）正在进行 | 等它结束后再试 |
+| `config_identity_change_refused` | 这个改动会改变一个已有课程页面或文件夹的身份 | 用 `support-info` 报告（§10） |
+| `no_school_page_due_today` | 所有学校页面都已退休，并且一周内检查过 | 不用做什么；每周的检查会自动进行（§6.1） |
+| `config_has_unaccepted_changes`、`config_changed_meanwhile` | 你的课程列表被手动改过但还没被接受，或在命令运行时被改了 | 请 Claude 给你看这个改动（`config-update`，它不会改任何东西），并告诉它是否保留；然后再试 |
+| `unknown_course`、`course_has_no_school_or_drive_source`、`invalid_retired_date`、`retired_not_for_mail` | `course-retire` 收到了它无法使用的课程或日期 | 使用课程列表中的 `course_id`，日期写成 YYYY-MM-DD；邮件从不退休（§6.1） |
+| `no_proposal_found`、`accept_proposal_uses_the_config_file` | 还没有 `school-setup` 的建议文件，或者 `--accept-proposal` 和 `--file` 一起用了 | 先运行 `school-setup`；`--accept-proposal` 总是使用你的课程列表 |
+| `config_added_but_teacher_list_not_written`、`config_file_not_restored` | 配置改动只完成了一半（例如文件正被另一个程序打开） | 关闭正在使用这个文件的程序，再运行同一个命令；你的旧文件保留在旁边 |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。

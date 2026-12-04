@@ -124,6 +124,22 @@ From the project folder in PowerShell:
 `mail-check` (D56): your teachers' mail from the PoliTo student inbox, read-only. The teacher list is `config/mail.local.json` (private); add a name there when a new teacher writes to you.
 
 ```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py run-sources
+```
+
+`run-sources` (D72): what a run checks today; a retired course only once a week.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py course-retire --course geomatics
+```
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py config-update --accept-proposal
+```
+
+A new semester (D73, D74; [GETTING_STARTED §6.1](GETTING_STARTED.md#61-a-new-semester)): `course-retire` (`--undo` to make a course active again) and `--accept-proposal` (adds what `school-setup` found) only show the change; add `--apply` to make it. **Claude runs them only when the user asks, never during a run** (they refuse while a run is active) — the report's retire suggestion is a suggestion.
+
+```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py query
 ```
 
