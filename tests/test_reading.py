@@ -244,6 +244,31 @@ class QueueCase(unittest.TestCase):
         self.assertIn("| 50 | complete · old version |", index)
         self.assertIn("Files read: **0**", index); self.assertIn("notes on old versions: 1", index)
 
+    def test_a_name_without_an_ending_is_recognised_by_its_bytes(self):
+        """D83: a readable file named without '.pdf' waits for `prepare` instead of being 'unsupported format'."""
+        db = self.c.l.db
+        db.execute("UPDATE resources SET display_name='Lecture1' WHERE remote_resource_id='l1'")
+        db.execute("UPDATE resource_versions SET media_type='application/octet-stream' WHERE content_sha256=?", (self.sha["l1"],))
+        db.execute("UPDATE remote_observations SET display_name='Lecture1' WHERE resource_id=(SELECT resource_id FROM resources WHERE remote_resource_id='l1')")
+        db.commit()
+        contents, items, _, problems = self.run_queue()
+        lecture = contents[self.sha["l1"]]
+        self.assertEqual((lecture["name"], lecture["format"], lecture["problem"]), ("Lecture1", "unnamed", "needs prepare"))
+        from coursesync import prepare
+        m = prepare.prepare_one(self.paths, lecture, convert=None)   # a verified copy: no converter is used
+        self.assertEqual(m["open"], f"data/prepared/{self.sha['l1']}/document.pdf")
+        contents = reading.catalog(self.c.l, self.paths, self.fake_pages, prepare.prepared)
+        items, _, _ = reading.queue(contents, reading.note_states(self.paths, contents))
+        item = next(i for i in items if i["sha256"] == self.sha["l1"])
+        self.assertEqual((item["format"], item["open"], item["pages"]), ("unnamed", m["open"], 50))   # read like any PDF
+        original = self.c.root / lecture["original"]
+        original.chmod(0o644); original.write_bytes(b"GIF89a, not one of the three")   # (test only: originals are never changed)
+        again = reading.catalog(self.c.l, self.paths, self.fake_pages)[self.sha["l1"]]
+        self.assertEqual((again["format"], again["problem"]), ("unsupported", "unsupported format"))   # never guessed
+        original.unlink()
+        gone = reading.catalog(self.c.l, self.paths, self.fake_pages)[self.sha["l1"]]
+        self.assertEqual(gone["problem"], "could not open the original: FileNotFoundError")   # this file only, not the command
+
     def test_unopenable_pdf_is_a_problem_not_read(self):
         def broken(path): raise Rejected("could_not_open_pdf", "Syntax Error")
         contents = reading.catalog(self.c.l, self.paths, broken)

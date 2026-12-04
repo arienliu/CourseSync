@@ -19,6 +19,7 @@ This file is the **schema** of the wiki (in LLM-wiki terms): the rules every Cla
 | EPUB e-book | each part of about 3,000 characters (one printed page) | `prepare` writes `book.md`: the chapters in reading order, parts `## p. N`, chapter titles as `###`, the printed book's pages as `[book p. N]` where the EPUB marks them; a copy-protected EPUB is a problem, never read (2026-11-05) |
 | Illustrator (`.ai`) | each page | `prepare` makes a verified `.pdf` copy when the file is PDF-compatible (almost all are); otherwise "could not read" (D63) |
 | PDF over 100 MB | each page | Too big for the reader: `prepare` writes a smaller `document.pdf` with each page as a picture (long side 2000 px), same pages (D63) |
+| File with no known name ending (e.g. an e-mail attachment sent as `2026-11-09 book`) | as PDF or image | Recognised by its first bytes, only as PDF, JPEG or PNG: `prepare` makes a verified copy named `document.pdf` or `picture.jpg`/`.png`; anything else stays "unsupported format" (D83) |
 | Announcement | the whole text | The text |
 
 > **Why pictures and not just text?** Text extraction misses deadlines written inside an image, tables drawn as graphics, scanned pages. Looking at the page is how a human reads it.

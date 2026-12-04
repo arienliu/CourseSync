@@ -113,6 +113,33 @@ class PrepareCase(unittest.TestCase):
         other = self.original(b"%!PS-Adobe-3.0 old Illustrator\n", ".ai", "old.ai", "illustrator")
         self.assertEqual(prep.prepare_one(self.paths, other, fake_convert)["problem"], "could not prepare: illustrator_not_pdf_compatible")
 
+    def test_a_file_without_a_name_ending_is_read_by_its_first_bytes(self):
+        """D83, real 2026-12-04: two e-mail attachments named without ".pdf" / ".jpg" (sent as octet-stream)."""
+        pdf = self.original(fixtures.PDF, ".bin", "2026-11-09 book", "unnamed")
+        m = prep.prepare_one(self.paths, pdf, fake_convert)
+        self.assertIsNone(m["problem"]); self.assertEqual(m["open"], f"data/prepared/{pdf['sha256']}/document.pdf")
+        self.assertEqual((self.root / m["open"]).read_bytes(), fixtures.PDF)
+        self.assertEqual(prep.prepared(self.paths, pdf["sha256"], "unnamed", lambda p: 3)["pages"], 3)
+        jpeg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + b"\x00" * 20 + b"\xff\xd9"
+        photo = self.original(jpeg, ".bin", "2026-11-11 objects", "unnamed")
+        m = prep.prepare_one(self.paths, photo, fake_convert)
+        self.assertEqual(m["open"], f"data/prepared/{photo['sha256']}/picture.jpg"); self.assertEqual(m["units"], 1)
+        self.assertEqual(prep.prepared(self.paths, photo["sha256"], "unnamed", lambda p: 1 / 0)["pages"], 1)   # a picture: no pdfinfo
+        png = self.original(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16, ".bin", "scan", "unnamed")
+        self.assertTrue(prep.prepare_one(self.paths, png, fake_convert)["open"].endswith("/picture.png"))
+        other = self.original(b"GIF89a....", ".bin", "anim", "unnamed")   # never guessed: only PDF, JPEG and PNG
+        self.assertEqual(prep.prepare_one(self.paths, other, fake_convert)["problem"], "could not prepare: unknown_file_signature")
+        self.assertEqual(sha((self.root / pdf["original"]).read_bytes()), pdf["sha256"])   # the original is untouched
+        odd = self.original(fixtures.PDF + b"%odd\n", ".bin", 'Scan 12.11 v2?"*', "unnamed")   # a "name ending" Windows refuses
+        self.assertIsNone(prep.prepare_one(self.paths, odd, fake_convert)["problem"])
+        from coursesync import reading
+        big = self.original(fixtures.PDF + b"%big\n", ".bin", "big", "unnamed")
+        limit, reading.READER_MAX = reading.READER_MAX, 10
+        try:
+            self.assertEqual(prep.prepare_one(self.paths, big, fake_convert)["problem"], "could not prepare: unnamed_pdf_over_100_mb")
+        finally:
+            reading.READER_MAX = limit
+
     def test_large_pdf_becomes_a_smaller_copy_with_the_same_pages(self):
         item = self.original(fixtures.PDF, ".pdf", "HMA images 09.pdf", "large-pdf")
         # a JPEG frame header is all pictures_pdf needs: 300 x 200 pixels, 3 colours

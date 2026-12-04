@@ -47,6 +47,18 @@ def file_format(name, media_type):
     return FORMATS.get(Path(name).suffix.lower().lstrip("."), "unsupported")
 
 
+# D83: a file whose name says nothing (an e-mail attachment without ".pdf" or ".jpg", sent as "octet-stream") is
+# recognised by its first bytes. Only these three: anything else stays "unsupported format".
+SIGNATURES = ((b"%PDF-", "pdf"), (b"\xff\xd8\xff", "jpg"), (b"\x89PNG\r\n\x1a\n", "png"))
+
+
+def sniff(path):
+    """'pdf', 'jpg' or 'png' when the file starts with that format's signature, else None."""
+    with open(path, "rb") as f:
+        head = f.read(8)
+    return next((kind for magic, kind in SIGNATURES if head.startswith(magic)), None)
+
+
 def slug(name):
     stem = Path(name).stem if Path(name).suffix.lower().lstrip(".") in FORMATS else name
     text = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode().lower()
@@ -118,6 +130,12 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
                     open=item["original"], pages=None, problem=None, parent=None)
         result[digest] = item
         fmt = item["format"]
+        if fmt == "unsupported":
+            try:
+                if sniff(paths.inside(item["original"])):
+                    fmt = item["format"] = "unnamed"   # read through `prepare`'s correctly named copy (D83)
+            except OSError as e:   # missing or locked: this file's problem, never the whole command's
+                item["problem"] = "could not open the original: " + type(e).__name__; continue
         if fmt == "pdf" and paths.inside(item["original"]).stat().st_size > READER_MAX:
             fmt = item["format"] = "large-pdf"
         if fmt == "unsupported":

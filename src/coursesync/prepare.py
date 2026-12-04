@@ -10,7 +10,9 @@ data/prepared/<sha256>/; the original is never touched (LibreOffice works on a v
   (part N = p. N); read with the standard library as plain text, nothing in it is run;
 - Illustrator (.ai) -> document.pdf, a verified copy, only when the file is PDF-compatible (D63);
 - a PDF too big for the reader (over READER_MAX) -> document.pdf with every page as a picture (Poppler's
-  pdftoppm), same pages, much smaller (D63).
+  pdftoppm), same pages, much smaller (D63);
+- a file whose name has no known ending but whose first bytes show a PDF, JPEG or PNG (an e-mail attachment
+  sent without ".pdf") -> document.pdf or picture.jpg / picture.png, a verified copy (D83).
 Everything is built in a work folder and moved into place in one step, with manifest.json listing every
 prepared file and its SHA-256. A folder without a manifest is an unfinished preparation.
 """
@@ -31,7 +33,7 @@ from .system import app_data
 
 MANIFEST = "manifest.json"
 LO_PROFILE = (app_data() or Path.home()) / "CourseSync" / "libreoffice-profile"   # system.py: Windows as before
-NEEDS_PREPARE = ("word", "powerpoint", "excel", "zip", "epub", "illustrator", "large-pdf")
+NEEDS_PREPARE = ("word", "powerpoint", "excel", "zip", "epub", "illustrator", "large-pdf", "unnamed")
 PAGE_PIXELS = 2000   # long side of a page picture in a smaller copy of a large PDF
 PART_CHARS = 3000   # an EPUB has no fixed pages: about one printed page of text per part
 MAX_XML = 100 * 1024**2
@@ -96,7 +98,8 @@ def prepared(paths, digest, fmt, pages=None):
         return {"members": members}
     form = {"open": manifest["open"], "extra": manifest.get("extra")}
     try:
-        form["pages"] = manifest["units"] if fmt in ("excel", "epub") else pages(paths.inside(manifest["open"]))
+        picture = fmt == "unnamed" and not manifest["open"].endswith(".pdf")   # one picture: one unit (D83)
+        form["pages"] = manifest["units"] if fmt in ("excel", "epub") or picture else pages(paths.inside(manifest["open"]))
     except Rejected as e:
         return {"problem": "tool_missing: " + e.detail if e.code == "tool_missing" else "prepared copy: " + e.code}
     return form
@@ -501,7 +504,7 @@ def prepare_one(paths, item, convert=libreoffice, render=pdftoppm):
                 manifest["tool"] = "python zipfile"
                 manifest["members"] = unpack(source, work, rel)
             else:
-                copy = work / ("input" + suffix)
+                copy = work / ("input" + ("" if fmt == "unnamed" else suffix))   # an unnamed file's "ending" may be anything
                 copy_verified(source, copy, digest)
                 if fmt == "illustrator":
                     manifest["tool"] = "verified copy (the .ai file is PDF-compatible)"
@@ -509,6 +512,17 @@ def prepare_one(paths, item, convert=libreoffice, render=pdftoppm):
                         if f.read(5) != b"%PDF-":
                             raise Rejected("illustrator_not_pdf_compatible")
                     copy.rename(work / "document.pdf"); manifest["open"] = rel + "/document.pdf"
+                elif fmt == "unnamed":
+                    from .reading import READER_MAX, sniff
+                    kind = sniff(copy)
+                    if kind is None:
+                        raise Rejected("unknown_file_signature")
+                    if kind == "pdf" and copy.stat().st_size > READER_MAX:
+                        raise Rejected("unnamed_pdf_over_100_mb")   # rare; said, never guessed
+                    manifest["tool"] = f"verified copy (no usable name ending; the first bytes show a {kind.upper()})"
+                    target = "document.pdf" if kind == "pdf" else "picture." + kind
+                    copy.rename(work / target); manifest["open"] = rel + "/" + target
+                    if kind != "pdf": manifest["units"] = 1
                 elif fmt == "large-pdf":
                     manifest["tool"] = f"Poppler pdftoppm -> JPEG pages (long side {PAGE_PIXELS} px) -> PDF"
                     pictures = render(copy, work)
@@ -603,7 +617,7 @@ def prepare(root, limit=None, retry_problems=False, redo=(), convert=libreoffice
             old = paths.inside(f"data/prepared/{item['sha256']}")
             if item.get("redo") or (retry_problems and (old / MANIFEST).is_file() and load_manifest(paths, item["sha256"]).get("problem")):
                 if old.exists():
-                    if convert is libreoffice:   # never delete a good prepared copy that this computer cannot rebuild
+                    if convert is libreoffice and item["format"] not in ("unnamed", "illustrator"):   # never delete a good prepared copy that this computer cannot rebuild (those two need no tool)
                         tools.require("soffice"); tools.require("pdftoppm")
                     shutil.rmtree(old)
             m = prepare_one(paths, item, convert)
