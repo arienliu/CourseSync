@@ -180,14 +180,18 @@ Never paste course material, e-mails, cookies or personal data. If you are testi
 
 ## 11. When a command stops
 
-A command that cannot go on prints a `reason_code` (often with `"ok": false`). The codes you are most likely to meet while setting up:
+A command that cannot go on prints a `reason_code` (often with `"ok": false`); `setup.ps1` and `setup-check` also print a `fix` next to each. The codes you are most likely to meet while setting up:
 
 | `reason_code` | What it means | What to do |
 | --- | --- | --- |
-| `reparse_path`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, a Desktop or Documents moved to OneDrive) or its path is too long | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
-| `playwright_not_installed` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
+| `reparse_path`, `folder_path_too_long`, `folder_path_long`, `folder_path_not_ascii`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, a Desktop or Documents moved to OneDrive), its path is too long, or it has letters with accents | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
+| `not_windows`, `python_too_old` | CourseSync needs Windows 10/11 and Python 3.12 or newer | Install a newer Python (step 0), delete the `.venv` folder, and run setup again |
+| `playwright_not_installed`, `not_in_venv` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
 | `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window |
-| `school_chrome_launch_failed` | Chrome could not be started | Install Google Chrome in the normal way, close any CourseSync Chrome window that is still open, and try again |
+| `chrome_not_found`, `school_chrome_launch_failed` | Chrome is not installed where Windows normally puts it, or could not be started | Install Google Chrome in the normal way, close any CourseSync Chrome window that is still open, and try again |
+| `git_not_found` | Git is missing (only needed to update CourseSync) | Install Git (step 0) |
+| `low_disk_space` | Less than 10 GB free on the drive | Free some space; a semester's files take a few GB |
+| `local_appdata_unavailable`, `user_folder_not_ascii` | Windows' app-data folder is missing, or your user folder has letters with accents | Use a normal PowerShell window as yourself; if signing in later fails, report it with `support-info` |
 | `school_profile_busy` | Another CourseSync command (or a scheduled run) is using the school window | Wait until it has finished, then try again |
 | `school_login_timeout`, `school_login_cancelled` | You did not finish signing in within 10 minutes, or the window was closed | Run the command again and sign in |
 | `visible_school_login_required`, `school_needs_relogin` | The remembered sign-in has expired | Run `school-login` again (step 4) |

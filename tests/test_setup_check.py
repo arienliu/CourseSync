@@ -1,0 +1,99 @@
+"""`setup-check` (M9 step 1): each problem a new computer can have gives a reason code and a fix."""
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from coursesync import setup_check as sc
+from coursesync.common import Rejected
+
+GOOD_FOLDER = {"path_length": 14, "path_is_ascii": True, "inside_onedrive": False, "localappdata_set": True,
+               "localappdata_is_ascii": True, "free_disk_gb": 120.0}
+ALL_TOOLS = {"pdfinfo": True, "pdftoppm": True, "soffice": True}
+
+
+class SetupCheckCase(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="setup-check-"))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.folder, self.tools, self.chrome = dict(GOOD_FOLDER), dict(ALL_TOOLS), True
+        for target, value in ((sc.support, "folder"), (sc.support, "tools"), (sc.support, "chrome")):
+            patch = mock.patch.object(target, value, side_effect=self.fake(value))
+            patch.start(); self.addCleanup(patch.stop)
+        which = mock.patch.object(sc.shutil, "which", return_value="git.exe"); which.start(); self.addCleanup(which.stop)
+        links = mock.patch.object(sc, "no_links"); self.no_links = links.start(); self.addCleanup(links.stop)
+
+    def fake(self, name):
+        return {"folder": lambda root: self.folder, "tools": lambda: self.tools,
+                "chrome": lambda: {"chrome_found": self.chrome, "school_profile_exists": False}}[name]
+
+    def check(self):
+        return sc.setup_check(self.root)
+
+    def codes(self, key="problems"):
+        return [p["reason_code"] for p in self.check()[key]]
+
+    def test_a_ready_computer(self):
+        out = self.check()
+        self.assertTrue(out["ok"]); self.assertEqual(out["problems"], []); self.assertEqual(out["missing_tools"], [])
+        self.assertIn("school-setup", out["next"])
+        (self.root / "config").mkdir(); (self.root / "config/sources.local.json").write_text("{}", encoding="utf-8")
+        self.assertIn("run CourseSync", self.check()["next"])
+
+    def test_missing_tools_are_listed_once_per_package(self):
+        self.tools = {"pdfinfo": False, "pdftoppm": False, "soffice": False}
+        out = self.check()
+        self.assertFalse(out["ok"])
+        self.assertEqual([(m["package"], m["winget_id"]) for m in out["missing_tools"]],
+                         [("Poppler", "oschwartz10612.Poppler"), ("LibreOffice", "TheDocumentFoundation.LibreOffice")])
+        self.assertEqual(self.codes(), ["tool_missing", "tool_missing"])
+        self.assertIn("winget install --id oschwartz10612.Poppler --exact", out["problems"][0]["fix"])
+
+    def test_a_tool_variable_pointing_nowhere(self):
+        self.tools["soffice"] = "env_points_nowhere"
+        out = self.check()
+        self.assertEqual(out["missing_tools"], []); self.assertIn("COURSESYNC_SOFFICE", out["problems"][0]["fix"])
+
+    def test_folder_problems(self):
+        self.folder["inside_onedrive"] = True
+        self.assertEqual(self.codes(), ["reparse_path"])
+        self.folder["inside_onedrive"] = False
+        self.no_links.side_effect = Rejected("reparse_path")
+        self.assertEqual(self.codes(), ["reparse_path"])
+        self.no_links.side_effect = None
+        self.folder["path_length"] = 45
+        self.assertEqual(self.codes(), []); self.assertEqual(self.codes("warnings"), ["folder_path_long"])
+        self.folder["path_length"] = 61
+        self.assertEqual(self.codes(), ["folder_path_too_long"])
+        self.folder.update(path_length=14, path_is_ascii=False, localappdata_is_ascii=False, free_disk_gb=3.0)
+        self.assertEqual(self.codes(), [])
+        self.assertEqual(self.codes("warnings"), ["folder_path_not_ascii", "user_folder_not_ascii", "low_disk_space"])
+        self.folder["localappdata_set"] = False
+        self.assertEqual(self.codes(), ["local_appdata_unavailable"])
+
+    def test_chrome_git_and_python(self):
+        self.chrome = False
+        self.assertEqual(self.codes(), ["chrome_not_found"])
+        self.chrome = True
+        with mock.patch.object(sc.shutil, "which", return_value=None):
+            self.assertEqual(self.codes(), []); self.assertIn("git_not_found", self.codes("warnings"))
+        with mock.patch.object(sc.sys, "version_info", (3, 11, 9)):
+            self.assertEqual(self.codes(), ["python_too_old"])
+        with mock.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None}):
+            self.assertEqual(self.codes(), ["playwright_not_installed"])
+
+    def test_every_reason_code_is_explained_in_the_guide(self):
+        guide = (Path(__file__).resolve().parents[1] / "docs/GETTING_STARTED.md").read_text(encoding="utf-8")
+        section = guide[guide.index("## 11."):]
+        source = Path(sc.__file__).read_text(encoding="utf-8")
+        import re
+        codes = set(re.findall(r'problem\("([a-z_]+)"', source))
+        self.assertTrue(codes)
+        self.assertEqual(sorted(c for c in codes if f"`{c}`" not in section), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

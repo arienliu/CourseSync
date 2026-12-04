@@ -180,14 +180,18 @@ git pull
 
 ## 11. 命令停下来时
 
-命令无法继续时会输出一个 `reason_code`（通常还有 `"ok": false`）。安装时最可能遇到的有：
+命令无法继续时会输出一个 `reason_code`（通常还有 `"ok": false`）；`setup.ps1` 和 `setup-check` 还会在每个代码旁边给出 `fix`（解决办法）。安装时最可能遇到的有：
 
 | `reason_code` | 意思 | 怎么办 |
 | --- | --- | --- |
-| `reparse_path`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive，或被移到 OneDrive 的桌面、文档），或者路径太长 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
-| `playwright_not_installed` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
+| `reparse_path`、`folder_path_too_long`、`folder_path_long`、`folder_path_not_ascii`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive，或被移到 OneDrive 的桌面、文档），或者路径太长，或者路径里有带重音的字母 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
+| `not_windows`、`python_too_old` | CourseSync 需要 Windows 10/11 和 Python 3.12 或更新版本 | 安装新版 Python（第 0 步），删掉 `.venv` 文件夹，再运行一次 setup |
+| `playwright_not_installed`、`not_in_venv` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
 | `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口 |
-| `school_chrome_launch_failed` | Chrome 启动失败 | 用正常方式安装 Google Chrome，关掉还开着的 CourseSync Chrome 窗口，再试一次 |
+| `chrome_not_found`、`school_chrome_launch_failed` | Chrome 没有装在 Windows 通常的位置，或者启动失败 | 用正常方式安装 Google Chrome，关掉还开着的 CourseSync Chrome 窗口，再试一次 |
+| `git_not_found` | 没有 Git（只在更新 CourseSync 时需要） | 安装 Git（第 0 步） |
+| `low_disk_space` | 磁盘剩余空间不足 10 GB | 清理一些空间；一个学期的文件要占几 GB |
+| `local_appdata_unavailable`、`user_folder_not_ascii` | 找不到 Windows 的应用数据文件夹，或者你的用户文件夹名里有带重音的字母 | 用你自己的普通 PowerShell 窗口；如果之后登录失败，用 `support-info` 报告 |
 | `school_profile_busy` | 另一个 CourseSync 命令（或定时运行）正在使用学校窗口 | 等它结束后再试 |
 | `school_login_timeout`、`school_login_cancelled` | 10 分钟内没有完成登录，或者窗口被关掉了 | 重新运行命令并登录 |
 | `visible_school_login_required`、`school_needs_relogin` | 记住的登录已经过期 | 重新运行 `school-login`（第 4 步） |

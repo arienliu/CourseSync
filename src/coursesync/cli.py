@@ -105,6 +105,7 @@ def main():
     clean = sub.add_parser("clean-staging", help="Delete temporary download copies that are already archived; dry run unless --apply")
     clean.add_argument("--apply", action="store_true", help="Actually delete (default: only show what would be deleted)")
     sub.add_parser("check-tools", help="Check that Poppler and LibreOffice are installed and found (read-only)")
+    sub.add_parser("setup-check", help="Is this computer and folder ready? Problems with a reason_code and how to fix each (read-only)")
     sub.add_parser("support-info", help="A summary to paste into a problem report: versions, counts, reason codes; no names or paths (read-only)")
     rq = sub.add_parser("reading-queue", help="Readable file contents without a complete, valid note, most important first (read-only)")
     rq.add_argument("--limit", type=int, default=20, help="How many items to list (0 = all)")
@@ -162,6 +163,9 @@ def main():
         elif args.command == "check-tools":
             from .tools import check_tools
             result = check_tools()
+        elif args.command == "setup-check":
+            from .setup_check import setup_check
+            result = setup_check(root)
         elif args.command == "support-info":
             from .support import support_info
             result = support_info(root)
