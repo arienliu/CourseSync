@@ -17,6 +17,8 @@ Thank you for trying CourseSync. You are one of its first users from outside the
    `support-info` lists versions, yes/no answers, counts, dates and reason codes. It never prints course names, file names, teachers, paths, e-mail or your user name; sources are just numbered (`school 1`, `drive 1`). **Read it before you send it** anyway, and delete any line that looks personal (and tell us, because that would be a bug).
 4. **Keep using it for about a week** if you can: by hand ("run CourseSync") or scheduled ([DAILY_RUN.md](DAILY_RUN.md)). At the end, send one more `support-info`.
 
+**On a Mac?** You would be the first: CourseSync has Mac code (M12) that has never run on a Mac. Follow the guide with its [§12](GETTING_STARTED.md#12-on-a-mac-not-yet-tested), run `support-info` as `.venv/bin/python scripts/coursesync.py support-info`, and report every stop, even in step 2. Getting through `bash scripts/setup.sh`, `school-setup` and one `school-check` already helps a lot.
+
 **Time:** about 45 minutes to install and find your courses (guide steps 0–4). The first full run downloads the whole semester and can take an hour or more; reading continues over several runs.
 
 ## Without a paid Claude plan: collection only
