@@ -2,7 +2,8 @@
 
 `drive-add` adds a public Google Drive folder (a studio's) with its hand-in folders blocked, so other students' uploads
 are never collected. `teacher-add` and `teacher-remove` change the teacher list (config/mail.local.json), whose mail
-`mail-check` keeps. All three are dry runs unless `apply`; with it the old file is kept next to the new one, under the
+`mail-check` keeps. `course-add` adds a course page school-setup missed (confirmed by the first school-check), and `source-remove`
+removes sources before the first run only (M11 step 4). All are dry runs unless `apply`; with it the old file is kept next to the new one, under the
 project lock and with no run in progress (config_update.idle_ledger). Removing a teacher only stops future mail from
 being kept: mail already saved stays.
 """
@@ -10,6 +11,7 @@ import copy
 import os
 import re
 from datetime import date
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from .common import Paths, Rejected, parse, sha
 from .config_update import change_config, idle_ledger, keep_and_write
@@ -87,8 +89,8 @@ def change_teachers(root, first, last, course, remove, apply, config, mail_confi
         raise Rejected("invalid_mail_teacher")   # as mail-check requires: a first and a last name of 2+ letters each
     raw = paths.input(config).read_bytes()
     cfg = parse(raw)
-    if course not in {c["course_id"] for c in cfg["courses"]}:
-        raise Rejected("unknown_course")
+    if not remove and course not in {c["course_id"] for c in cfg["courses"]}:
+        raise Rejected("unknown_course")   # removing is allowed for a course source-remove took away
     with idle_ledger(root) as ledger:
         exists = paths.inside(mail_config).is_file()
         if exists:
@@ -149,6 +151,103 @@ def new_file(paths, relative, data):
         part.rename(target)   # Windows refuses if the target exists
     except FileExistsError:
         part.unlink(missing_ok=True); raise
+
+
+def course_add(root, code, page, name, year=None, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
+    """CLI entry: a course page school-setup missed (or every page, when school-setup can't read the portal). Built like
+    school-setup builds a page it found, but not confirmed: the first school-check opens it and stops before any
+    download unless the page shows this code and number (source_identity_mismatch)."""
+    from .ledger import Ledger
+    from urllib.parse import urlencode
+    from .school import PORTAL
+    from .school_setup import CODE, TEMPLATE, YEAR, propose, unique
+    code, page, name = (code or "").strip(), str(page or "").strip(), " ".join((name or "").split())
+    if not CODE.fullmatch(code):
+        raise Rejected("invalid_course_code")        # like 01ABCDE: the code on the course page
+    if not (page.isdecimal() and len(page) <= 12):
+        raise Rejected("invalid_course_page_number")   # the number after to_inc= (GETTING_STARTED §3)
+    if not 2 <= len(name) <= 80:
+        raise Rejected("invalid_course_name")
+    paths = Paths(root)
+    with idle_ledger(root) as ledger:
+        exists = paths.inside(config).is_file()
+        if not exists and ledger is not None:
+            raise Rejected("config_missing")   # a ledger without its config: restore the config first
+        raw = paths.input(config).read_bytes() if exists else None
+        existing = parse(raw) if exists else None
+        pages = [s for s in (existing or {"sources": []})["sources"] if s.get("kind") == "polito_course"]
+        if any(s.get("course_code") == code and str(s.get("teaching_assignment_id")) == page for s in pages):
+            raise Rejected("course_page_already_added")
+        # The default year: the newest one a page that is not retired has (after a new semester, not last year's).
+        years = [s["academic_year"] for s in pages if s.get("academic_year") and not s.get("retired")]
+        year = (year or "").strip() or max(years, default="")
+        if not YEAR.fullmatch(year):
+            raise Rejected("say_the_academic_year")   # like 2026/27
+        parents = {c["course_id"]: c.get("parent_course_id") for c in (existing or {"courses": []})["courses"]}
+        same = sorted({s["course_id"] for s in pages if s.get("course_code") == code and parents.get(s["course_id"]) is None})
+        if same:
+            # Another page of a course already on the list as one course (not made of modules): it joins that course,
+            # instead of school-setup's module layout, which would put a new parent course beside the existing one.
+            cfg = copy.deepcopy(existing)
+            sid = unique(f"polito_{same[0]}_{year.replace('/', '_')}", {s["source_id"] for s in cfg["sources"]})
+            cfg["sources"].append({"source_id": sid, "kind": "polito_course", "enabled": False, "course_id": same[0],
+                "course_code": code, "course_name": name, "academic_year": year,
+                "course_entry_url": PORTAL + "sviluppo.chiama_materia?" + urlencode({"incarico": page}),
+                "teaching_assignment_id": page, "sections": ["news", "material"]})
+            added = [{"course_id": same[0], "source_id": sid}]
+        else:
+            found = [{"code": code, "number": page, "year": year, "heading_name": name, "listed_name": name, "letters": None,
+                      "teachers": [], "has_modules": False, "teaching_period": None}]
+            template = parse(paths.input(TEMPLATE).read_bytes()) if existing is None else None   # only for a new config
+            cfg, added, _ = propose(found, existing, template, with_mail=paths.inside(mail_config).is_file())
+        for s in cfg["sources"]:
+            if s["source_id"] == added[0]["source_id"]:
+                s["course_mapping_status"] = "added_by_course_add"   # not confirmed yet: the first school-check does it
+        if existing is None:
+            cfg["configuration_status"] = "written_by_course_add"
+        out = {"course_id": added[0]["course_id"], "source_id": added[0]["source_id"], "code": code, "page": page,
+               "academic_year": year, "sources_added": [s["source_id"] for s in cfg["sources"]
+                                                        if s["source_id"] not in {x["source_id"] for x in (existing or {"sources": []})["sources"]}],
+               "next": "the first school-check confirms the page shows this code and number; add its teachers with teacher-add"}
+        if existing is not None:
+            return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, paths)}
+        Ledger.check_config_shape(SimpleNamespace(paths=paths), cfg)   # checked like every run checks it
+        out.update(config=config, recorded_by_a_run=False, changed=True, applied=False)
+        if apply:
+            new_file(paths, config, encode(cfg)); out["applied"] = True
+        return out
+
+
+def source_remove(root, sources=(), all_mail=False, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
+    """CLI entry: remove sources, only before the first run records the config (after it a source is never removed;
+    course-retire checks a finished course's pages once a week instead). A course left with no source goes too."""
+    paths = Paths(root)
+    with idle_ledger(root) as ledger:
+        if ledger is not None and ledger.db.execute("SELECT 1 FROM sources LIMIT 1").fetchone():
+            raise Rejected("sources_cannot_be_removed_after_the_first_run")
+        raw = paths.input(config).read_bytes()
+        cfg = parse(raw)
+        ids = {s.strip() for s in sources}
+        if all_mail:
+            ids |= {s["source_id"] for s in cfg["sources"] if s["kind"] == "polito_mail"}
+        if not ids:
+            raise Rejected("say_which_sources")
+        unknown = sorted(ids - {s["source_id"] for s in cfg["sources"]})
+        if unknown:
+            raise Rejected("unknown_source", ", ".join(unknown))
+        cfg["sources"] = [s for s in cfg["sources"] if s["source_id"] not in ids]
+        used = {s["course_id"] for s in cfg["sources"]}
+        parents = {c.get("parent_course_id") for c in cfg["courses"] if c["course_id"] in used}
+        gone = [c["course_id"] for c in cfg["courses"] if c["course_id"] not in used | parents]
+        cfg["courses"] = [c for c in cfg["courses"] if c["course_id"] not in gone]
+        out = {"sources_removed": sorted(ids), "courses_removed": gone}
+        if gone and paths.inside(mail_config).is_file():   # their teachers stay listed: mail-check files mail by first entry
+            left = [f"{t['first']} {t['last']} ({t['course_id']})" for t in parse(paths.input(mail_config).read_bytes())["teachers"]
+                    if t.get("course_id") in gone]
+            if left:
+                out["teachers_of_removed_courses"] = left
+                out["next"] = "remove each of them with teacher-remove --first … --last … --course …"
+        return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, paths)}
 
 
 def teacher_add(root, first, last, course, apply=False, config=CONFIG, mail_config=MAIL_CONFIG,

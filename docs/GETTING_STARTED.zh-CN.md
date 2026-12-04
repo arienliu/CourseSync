@@ -96,19 +96,19 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 - `config\mail.local.json` 列出每个课程页面上显示的老师，以便保存他们的邮件（见下面 b）。今天之前的邮件会被忽略。如果一位老师都没找到，就不会写这个文件，你的列表里也不会有 `mail_…` 来源。
 
 然后看它输出的结果：
-- `added`：它找到的课程页面，带有班的字母（`letters`，例如 `JJ-JJ`）和老师。核对这些确实是你的课和你的班。如果有不对的，请在**第 4 步之前**让 Claude 把它从 `sources.local.json` 中删掉（之后来源就不能删除了）。
-- `left_out`：它无法确认的内容，以及原因。`other_year` 表示这门课去年的页面，可以忽略。如果你上的某门课没有出现，可以手动添加（见下面的*手动填写*）。
-- `names_to_check`：它无法确定如何拆分成名和姓的老师名字。请在 `config\mail.local.json` 中改正。
+- `added`：它找到的课程页面，带有班的字母（`letters`，例如 `JJ-JJ`）和老师。核对这些确实是你的课和你的班。如果有不对的，请在**第 4 步之前**让 Claude 删掉它：`source-remove --source <source_id>`（然后加上 `--apply`；没有剩下任何来源的课程也会一起删掉）。第 4 步之后来源就不能删除了。
+- `left_out`：它无法确认的内容，以及原因。`other_year` 表示这门课去年的页面，可以忽略。如果你上的某门课没有出现，可以用命令添加（见下面的*如果 school-setup 漏掉了某门课*）。
+- `names_to_check`：它无法确定如何拆分成名和姓的老师名字，以及类似的提示。要改正名字，就让 Claude 先用 `teacher-remove` 删掉错的，再用 `teacher-add` 加上对的（名单已在 `config\mail.local.json` 里之后）。
 
 如果你已经有 `config\sources.local.json`，它永远不会被替换：建议的内容会写进一个新文件 `config\sources.proposed.local.json`（新的老师写进 `config\mail.proposed.local.json`），`config-update --accept-proposal` 会显示它要添加的内容（新课程、它们的页面和老师；不会删除或改动任何东西）。`config-update --accept-proposal --apply` 会把它们加进去，并把你的旧文件保留在新文件旁边。如果你的旧文件里还有 `REPLACE_WITH_ID`，`school-setup` 会以 `config_has_placeholders` 停下：把那个文件移出 `config` 文件夹（或改名），然后重新运行 `school-setup`。
 
 **a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会运行 `drive-add --link <链接> --course <course_id> --hand-in <文件夹>`（每个提交文件夹一个 `--hand-in`；如果没有，就用 `--no-hand-in`）：它先显示要添加什么，只有加上 `--apply` 才会添加，并保留你的旧文件。提交文件夹永远不会被打开，所以其他学生上传的文件永远不会被收集；之后新出现的文件夹会先暂缓，由你决定。
 
-**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。`school-setup` 会提议每个课程页面上的老师，以及（对每门保存老师邮件的课）它的公开课程指南（course guide）里列出的所有人：每个班的主讲老师、合作讲师和助教（别的班的助教不会给你发邮件，所以加上也没有坏处）。三个词或更长的名字会列在 `names_to_check` 里，因为指南把姓写在前面，名和姓的拆分只是猜测：请检查。如果要加指南里没有的人（比如设计课的助理），就说 "add teacher <名> <姓> to <课程>"：Claude 会运行 `teacher-add --first <名> --last <姓> --course <course_id>`（然后加上 `--apply`；如果这门课还没有邮件来源，它也会一起添加）。`teacher-remove` 会停止保存某位老师今后的邮件；已经保存的邮件保留。旧名单总会保留在新名单旁边。如果完全不需要邮件功能，就在第 4 步之前让 Claude 把 `sources.local.json` 里所有 `mail_…` 来源删掉。
+**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。`school-setup` 会提议每个课程页面上的老师，以及（对每门保存老师邮件的课）它的公开课程指南（course guide）里列出的所有人：每个班的主讲老师、合作讲师和助教（别的班的助教不会给你发邮件，所以加上也没有坏处）。三个词或更长的名字会列在 `names_to_check` 里，因为指南把姓写在前面，名和姓的拆分只是猜测：请检查。如果要加指南里没有的人（比如设计课的助理），就说 "add teacher <名> <姓> to <课程>"：Claude 会运行 `teacher-add --first <名> --last <姓> --course <course_id>`（然后加上 `--apply`；如果这门课还没有邮件来源，它也会一起添加）。`teacher-remove` 会停止保存某位老师今后的邮件；已经保存的邮件保留。旧名单总会保留在新名单旁边。如果完全不需要邮件功能，就在第 4 步之前让 Claude 运行 `source-remove --all-mail`（然后加上 `--apply`）。
 
-**需要时手动填写。** 如果 `school-setup` 漏掉了你的某门课，就让 Claude 把它加进你的列表。只有当 `school-setup` 完全无法使用（因为门户改版而带着 `reason_code` 停下）时，才自己写列表：把 `config\sources.polito-2026-27.example.json` 复制为 `config\sources.local.json`，把 `config\mail.example.json` 复制为 `config\mail.local.json`（把其中的 `collect_from` 设为今天），只保留你的课，并把每个 `REPLACE_WITH_ID` 换成那门课页面的编号。编号在课程标题下方的下拉框里（"Links to course pages from other academic years"）：在它上面点右键，选择**检查**（Inspect），在 `<option … selected …>` 那一行读出 `to_inc=` 后面的数字。同一个班的学生编号相同。Claude 可以和你一起做。
+**如果 school-setup 漏掉了某门课。** 让 Claude 添加它：`course-add --code <代码> --page <编号> --name "<名称>"`（然后加上 `--apply`；如果你的列表里还没有任何课，再加 `--year 2026/27`）。如果 `school-setup` 完全无法使用（因为门户改版而带着 `reason_code` 停下），就用这个办法添加每一门课：第一次 `course-add` 会写出你的列表。然后用 `teacher-add` 添加老师。没有人需要手动改文件。课程代码在课程页面上、课程名称前面。页面编号在课程标题下方的下拉框里（"Links to course pages from other academic years"）：在它上面点右键，选择**检查**（Inspect），在 `<option … selected …>` 那一行读出 `to_inc=` 后面的数字。同一个班的学生编号相同。Claude 可以和你一起做。第一次 `school-check` 会打开每个页面，如果页面显示的不是这个代码和编号，它会在下载任何东西之前停下。在第一次运行之后添加课程时，请把编号核对两遍：之后这个页面就不能再删除，编号错了会让每次运行都失败（`course-retire` 可以让它变成每周一次）。
 
-> **你的列表会在第一次 `school-check`（第 4 步）时被记录下来。** 之后可以添加来源（让 Claude "用 config-update 添加一个来源"），但不能删除来源，也不能修改课程页面的编号。如果第一次检查因为 `source_identity_mismatch`（编号填错）而停止，此时还没有下载任何东西：删除 `CourseSync` 里的 `data` 文件夹，改正编号，然后重新做第 4 步。
+> **你的列表会在第一次 `school-check`（第 4 步）时被记录下来。** 之后可以添加来源（`course-add`、`drive-add`、`teacher-add`），但不能删除来源，也不能修改课程页面的编号。如果第一次检查因为 `source_identity_mismatch`（编号填错）而停止，此时还没有下载任何东西：删除 `CourseSync` 里的 `data` 文件夹，让 Claude 用 `source-remove` 删掉错的页面、再用 `course-add` 以正确的编号添加，然后重新做第 4 步。
 
 ## 4. 登录学校门户网站（只需一次）
 
@@ -230,7 +230,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `say_the_hand_in_folders`、`blocked_folders_invalid` | `drive-add` 需要写出提交文件夹（或用 `--no-hand-in`），每个只写一次，不能含 `/` | 按 Drive 里显示的名字写出每个学生提交作业的文件夹 |
 | `not_a_drive_folder_link`、`drive_folder_already_added`、`course_already_has_a_drive_folder` | 链接不是 Drive *文件夹*链接，或这个文件夹或这门课已经添加过 | 在 Drive 里复制文件夹链接（共享 → 复制链接）；每门课一个 Drive 文件夹 |
 | `drive_folder_needs_a_resource_key` | 链接里有 `resourcekey=`（一种较旧的共享链接），CourseSync 暂时无法列出 | 请老师给一个新的"知道链接的任何人"链接，或报告这个问题 |
-| `invalid_mail_teacher`、`teacher_not_found`、`teacher_list_would_be_empty` | 老师的名和姓各需至少 2 个字母；名单上没有这个名字；或名单会变空 | 检查拼写；如果想停止所有邮件，请直接问 Claude |
+| `invalid_mail_teacher`、`teacher_not_found`、`teacher_list_would_be_empty` | 老师的名和姓各需至少 2 个字母；名单上没有这个名字；或名单会变空 | 检查拼写；如果完全不要邮件，在第一次运行之前用 `source-remove --all-mail` |
+| `invalid_course_code`、`invalid_course_page_number`、`invalid_course_name`、`say_the_academic_year` | `course-add` 需要课程代码（如 `01ABCDE`）、页面编号（只有数字）、名称，以及在列表里还没有课时的学年 | 在课程页面上核对（第 3 步 *如果 school-setup 漏掉了某门课*）；加上 `--year 2026/27` |
+| `course_page_already_added` | 这个代码和页面编号已经在你的列表里 | 不用做什么 |
+| `config_missing` | CourseSync 已经有数据，但你的课程列表 `config\sources.local.json` 不见了 | 把文件放回去（旁边有旧副本 `sources.old-….local.json`）；不要新建列表 |
+| `sources_cannot_be_removed_after_the_first_run` | 你的列表已被第一次运行记录；之后来源永远不会被删除 | 要让结课的课程不再每天检查，用 `course-retire`（§6.1） |
+| `say_which_sources`、`unknown_source` | `source-remove` 没有指定来源，或指定的来源不在你的列表里 | 使用 `run-sources` 显示的 `source_id` |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。

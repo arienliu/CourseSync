@@ -111,6 +111,16 @@ def main():
         tp.add_argument("--first", required=True); tp.add_argument("--last", required=True)
         tp.add_argument("--course", required=True, help="A course_id from the config's courses list")
         tp.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
+    cadd = sub.add_parser("course-add", help="Add a course page school-setup missed; dry run unless --apply")
+    cadd.add_argument("--code", required=True, help="The course code, like 01ABCDE")
+    cadd.add_argument("--page", required=True, help="The course page's number (after to_inc= in its year dropdown)")
+    cadd.add_argument("--name", required=True, help="The course's name")
+    cadd.add_argument("--year", help="The academic year, like 2026/27 (default: the newest one of the config's active pages)")
+    cadd.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
+    srem = sub.add_parser("source-remove", help="Remove sources, only before the first run; dry run unless --apply")
+    srem.add_argument("--source", action="append", default=[], help="A source_id; repeat for each")
+    srem.add_argument("--all-mail", action="store_true", help="Every teachers' mail source (no mail kept)")
+    srem.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
     retire = sub.add_parser("course-retire", help="Check a finished course's pages only once a week (its mail stays); dry run unless --apply")
     retire.add_argument("--course", required=True, help="A course_id from the config's courses list")
     retire.add_argument("--undo", action="store_true", help="Make the course active again")
@@ -240,6 +250,12 @@ def main():
         elif args.command in ("teacher-add", "teacher-remove"):
             from .edits import teacher_add, teacher_remove
             result = (teacher_add if args.command == "teacher-add" else teacher_remove)(root, args.first, args.last, args.course, apply=args.apply)
+        elif args.command == "course-add":
+            from .edits import course_add
+            result = course_add(root, args.code, args.page, args.name, args.year, apply=args.apply)
+        elif args.command == "source-remove":
+            from .edits import source_remove
+            result = source_remove(root, args.source, args.all_mail, apply=args.apply)
         elif args.command == "course-retire":
             from .semester import course_retire
             result = course_retire(root, args.course, undo=args.undo, day=args.date, apply=args.apply)

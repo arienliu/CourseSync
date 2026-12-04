@@ -137,7 +137,7 @@ From the project folder in PowerShell:
 .\.venv\Scripts\python.exe scripts/coursesync.py config-update --accept-proposal
 ```
 
-Also by command, never by hand (D76): `drive-add --link <link> --course <id> --hand-in <folder>`, `teacher-add` / `teacher-remove --first <f> --last <l> --course <id>`; same rules (show first, `--apply`, only when the user asks).
+Also by command, never by hand (D76): `drive-add --link <link> --course <id> --hand-in <folder>`, `teacher-add` / `teacher-remove --first <f> --last <l> --course <id>`, `course-add --code <c> --page <n> --name <name>` (D78), `source-remove` (before the first run only); same rules (show first, `--apply`, only when the user asks).
 
 A new semester (D73, D74; [GETTING_STARTED §6.1](GETTING_STARTED.md#61-a-new-semester)): `course-retire` (`--undo` to make a course active again) and `--accept-proposal` (adds what `school-setup` found) only show the change; add `--apply` to make it. **Claude runs them only when the user asks, never during a run** (they refuse while a run is active) — the report's retire suggestion is a suggestion.
 
