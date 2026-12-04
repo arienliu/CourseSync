@@ -170,6 +170,12 @@ git pull
 
 更新之后，也运行一次 `check-tools`（第 2 步）。如果你在本指南加入 Poppler 和 LibreOffice 之前就用过 CourseSync，有些 Word 或 PowerPoint 文件可能被标记为"could not prepare"：两个工具都能找到之后，让 Claude 运行 `prepare --retry-problems`。
 
-遇到问题或有想法：请在 [GitHub](https://github.com/arienliu/CourseSync/issues) 上开一个 issue，写清楚你运行了什么命令、它输出的 `reason_code` 是什么。永远不要贴课程资料、邮件、cookie 或个人信息。
+遇到问题或有想法：请在 [GitHub](https://github.com/arienliu/CourseSync/issues) 上用 **Test report** 模板开一个 issue，写清楚你运行了什么命令、它输出的 `reason_code` 是什么，并附上下面这个命令的输出（它只列出版本、数量和 reason code，不含任何名称或路径；贴之前请先读一遍）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py support-info
+```
+
+永远不要贴课程资料、邮件、cookie 或个人信息。如果你是在帮作者测试 CourseSync，请看 [TESTERS.md](TESTERS.md)（英文）。
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。

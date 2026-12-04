@@ -170,6 +170,12 @@ git pull
 
 After an update, also run `check-tools` (step 2). If you used CourseSync before Poppler and LibreOffice were part of this guide, some Word or PowerPoint files may be marked "could not prepare": once both tools are found, ask Claude to run `prepare --retry-problems`.
 
-Problems or ideas: open an issue on [GitHub](https://github.com/arienliu/CourseSync/issues). Describe what you ran and the `reason_code` it printed. Never paste course material, e-mails, cookies or personal data.
+Problems or ideas: open an issue on [GitHub](https://github.com/arienliu/CourseSync/issues) with the **Test report** template. Describe what you ran and the `reason_code` it printed, and add the output of this command, which lists versions, counts and reason codes but no names or paths (read it before you paste it):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/coursesync.py support-info
+```
+
+Never paste course material, e-mails, cookies or personal data. If you are testing CourseSync for the author, see [TESTERS.md](TESTERS.md).
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).

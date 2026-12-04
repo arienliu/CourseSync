@@ -17,7 +17,7 @@ The project is built in small milestones. Each ends with something that really w
 | M5 | One week of real manual runs → **MVP done** | ✅ **MVP done** (accepted by the user 2026-12-04): manual part 2026-10-23 (D43), then the scheduled runs of M6 (TESTING F5) |
 | M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
-| M8 | First real users: classmates from other majors install it from a clean clone | ⬜ Plan approved 2026-12-04; step 1 next |
+| M8 | First real users: classmates from other majors install it from a clean clone | 🟡 Plan approved 2026-12-04; step 1 (`support-info`, issue template, TESTERS.md) done; step 2 (dry run) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -149,7 +149,7 @@ Learned on day 2:
 
 Why now: M7 made CourseSync work for any course on paper and with a made-up course, but only the author has run it, on the computer it was built on.
 
-1. **A safe way to report problems** (code + docs, before anyone tests).
+1. ✅ **A safe way to report problems** (code + docs, before anyone tests). Done 2026-12-04 (D70): `support-info` (`support.py`, `tests/test_support.py`), `.github/ISSUE_TEMPLATE/test-report.md`, [TESTERS.md](TESTERS.md) (including the collection-only path with `school-attended`), and the guide's §10 in both languages. On the author's install it printed 14 numbered sources and nothing personal. The plan was:
    - A new `support-info` command prints a short summary a tester can paste anywhere: CourseSync version, Windows and Python versions, whether Poppler/LibreOffice/Chrome are found, how many courses and sources of each kind, and for each source (numbered, e.g. `school 3`, never named) its last check and `reason_code`, plus the last run's reason codes. It prints **no** course names or codes, teachers, file names, paths, e-mail or user name. Tests check exactly that.
    - A GitHub issue template "Test report": which guide step, the command, the `reason_code`, the `support-info` output, what was confusing, with a warning never to paste course material, e-mails or screenshots of course pages.
    - `docs/TESTERS.md`: what we ask of a tester (time needed, what to report), what we never ask, and how to remove everything afterwards (the folder and the school profile).
