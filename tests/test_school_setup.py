@@ -196,6 +196,22 @@ class SetupCase(unittest.TestCase):
         self.assertEqual([(c["course_name"], c["parent_course_id"]) for c in new], [("Urban planning", "design_studio")])
         self.assertEqual([a["page"] for a in result["added"]], ["222"])
 
+    def test_a_new_page_of_a_single_course_joins_it(self):
+        """Review 2026-12-04: a second page for a course listed as one course (e.g. another section) joins that course,
+        as course-add does, instead of making a parent course beside it."""
+        self.run_setup(made_up_portal())
+        cfg = self.read("config/sources.local.json")
+        portal = made_up_portal()
+        portal.rows.append(entry("01ABCDE", "Machine Learning", 112))
+        portal.pages[("01ABCDE", "112")] = page("01ABCDE", "Machine Learning", "112", teachers=["Ada Lovelace"])
+        result = self.run_setup(portal)
+        proposed = self.read("config/sources.proposed.local.json")
+        self.assertEqual(proposed["courses"], cfg["courses"])   # no new course, no new parent
+        new = proposed["sources"][len(cfg["sources"]):]
+        self.assertEqual([(s["kind"], s["course_id"], s["teaching_assignment_id"]) for s in new],
+                         [("polito_course", "machine_learning", "112")])   # and no second mail source
+        self.assertEqual([a["page"] for a in result["added"]], ["112"])
+
     def test_unknown_layout_and_lost_sign_in_stop(self):
         with self.assertRaises(Rejected) as e:
             setup.course_list(json.dumps({"data": {"carico": {"rows": []}}}).encode())
@@ -240,7 +256,7 @@ class SetupCase(unittest.TestCase):
         result = setup.plan_setup(c.root, made_up_portal(), config="config/test.json", today=TODAY)
         self.assertEqual(result["written"]["sources"], "config/sources.proposed.local.json")
         plan = plan_config(c.l, result["written"]["sources"])
-        self.assertEqual(plan["refused"], []); self.assertEqual(len(plan["sources_added"]), 9)   # 4 pages + 5 mail sources
+        self.assertEqual(plan["refused"], []); self.assertEqual(len(plan["sources_added"]), 4)   # 4 pages; this config has no e-mail source, so none is added
         self.assertTrue(apply_config(c.l, plan)["applied"])
 
     def test_link_to_last_years_page_is_left_out(self):
@@ -311,12 +327,12 @@ class SetupCase(unittest.TestCase):
         self.assertEqual(e.exception.code, RELOGIN)
 
     def test_listed_as(self):
-        entry_ = {"first": "Antonia", "last": "Spano"}
-        self.assertTrue(setup.listed_as(entry_, "Spano' Antonia Teresa"))
-        self.assertTrue(setup.listed_as({"first": "Valerio", "last": "Lo Verso"}, "Lo Verso Valerio Roberto Maria"))
-        self.assertFalse(setup.listed_as(entry_, "Spanò Maria"))
-        self.assertFalse(setup.listed_as({"first": "", "last": "Spano"}, "Spano Antonia"))
-        self.assertEqual(setup.split_guide_name("Rinaudo Fulvio"), ("Fulvio", "Rinaudo", True))
+        entry_ = {"first": "Carla", "last": "Bertoli"}
+        self.assertTrue(setup.listed_as(entry_, "Bertoli' Carla Teresa"))
+        self.assertTrue(setup.listed_as({"first": "Guido", "last": "Lo Presti"}, "Lo Presti Guido Carlo Maria"))
+        self.assertFalse(setup.listed_as(entry_, "Bertolì Maria"))
+        self.assertFalse(setup.listed_as({"first": "", "last": "Bertoli"}, "Bertoli Carla"))
+        self.assertEqual(setup.split_guide_name("Ferrandi Paolo"), ("Paolo", "Ferrandi", True))
         self.assertEqual(setup.split_guide_name("De Rosa Maria"), ("Maria", "De Rosa", False))     # the particle stays
         self.assertEqual(setup.split_guide_name("D' Amico Marco"), ("Marco", "D' Amico", False))
         self.assertEqual(setup.split_guide_name("Li Xiang"), ("Xiang", "Li", True))                # a surname, not a particle

@@ -148,6 +148,52 @@ class SemesterCase(unittest.TestCase):
         self.assertEqual(self.accept(apply=True)["reason"], "nothing_new")   # again: nothing to add
         self.assertTrue((self.root / "config/sources.proposed-2.local.json").is_file())   # proposals are left as they are
 
+    def test_accept_never_brings_back_what_the_user_removed(self):
+        """Review 2026-12-04: a proposal is a whole config; a source, teacher or the e-mail the user took out after it
+        (or before it, still on the school's pages) stays out."""
+        def robotics(cfg, mail=False):
+            cfg["courses"].append({"course_id": "robotics", "parent_course_id": None, "course_name": "Robotics", "teaching_unit": True})
+            extra = copy.deepcopy(cfg["sources"][0]); extra.update(source_id="polito_robotics", course_id="robotics",
+                                                                    course_code="04PQRST", teaching_assignment_id="444")
+            extra.pop("teaching_period", None); cfg["sources"].append(extra)
+            if mail:
+                cfg["sources"].append({"source_id": "mail_robotics", "kind": "polito_mail", "enabled": False, "course_id": "robotics",
+                                       "mailbox": "mail.studenti.polito.it", "teacher_list": MAIL})
+        self.write_proposal("sources.proposed.local.json", lambda cfg: robotics(cfg, mail=True))
+        self.assertFalse(any(s["kind"] == "polito_mail" for s in self.cfg()["sources"]))   # no e-mail in this config
+        old = self.cfg(); robotics(old)
+        (self.root / "config/test.json.old-20261101T090000").write_bytes(encoded(old))   # robotics was there, then removed
+        teachers = copy.deepcopy(TEACHERS)
+        (self.root / MAIL).write_bytes(encoded(teachers))
+        alan = {"first": "Alan", "last": "Turing", "course_id": "geomatics"}
+        gone = copy.deepcopy(TEACHERS); gone["teachers"].append(alan)
+        (self.root / "config/mail.old-20261101T090000.local.json").write_bytes(encoded(gone))   # teacher-remove kept this
+        teachers["teachers"] += [alan, {"first": "Grace", "last": "Hopper", "course_id": "geomatics"}]
+        (self.root / "config/mail.proposed.local.json").write_bytes(encoded(teachers))
+        out = self.accept()
+        self.assertEqual((out["sources_added"], out["courses_added"]), ([], []))
+        self.assertEqual(out["removed_not_added_again"], ["polito_robotics", "Alan Turing (geomatics)"])
+        self.assertEqual(out["mail_not_added"], ["mail_robotics"])
+        self.assertEqual(out["teachers_added"], ["Grace Hopper (geomatics)"])
+        (self.root / "config/test.json.old-20261101T090000").unlink()   # never there before: a new course, without e-mail
+        out = self.accept(apply=True)
+        self.assertEqual((out["sources_added"], out["courses_added"], out["mail_not_added"]), (["polito_robotics"], ["robotics"], ["mail_robotics"]))
+        self.assertFalse(any(s["kind"] == "polito_mail" for s in self.cfg()["sources"]))
+
+    def test_the_same_place_twice_is_refused_and_course_settings_are_shown(self):
+        """Review 2026-12-04: a second source for a page already listed is refused; a course's own settings
+        (wiki folder, prefix, hints) are listed among the changes like a source's."""
+        raw = (self.root / CONFIG).read_bytes()
+        cfg = self.cfg(); page = next(s for s in cfg["sources"] if s["kind"] == "polito_course")
+        cfg["sources"].append({**copy.deepcopy(page), "source_id": "polito_same_page_again"})
+        with config_update.idle_ledger(self.root) as ledger, self.assertRaises(Rejected) as e:
+            config_update.change_config(ledger, CONFIG, encoded(cfg), sha(raw))
+        self.assertEqual(e.exception.code, "source_already_listed"); self.assertIn(page["source_id"], e.exception.detail)
+        cfg = self.cfg(); cfg["courses"][0]["hints"] = ["xyzq"]
+        with config_update.idle_ledger(self.root) as ledger:
+            plan = config_update.change_config(ledger, CONFIG, encoded(cfg), sha(raw))
+        self.assertEqual(plan["settings_changed"], [f"course {cfg['courses'][0]['course_id']}.hints"])
+
     def test_accept_teaching_periods(self):
         def periods(cfg):
             cfg["sources"][0]["teaching_period"] = "1"

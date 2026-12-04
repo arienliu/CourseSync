@@ -5,12 +5,12 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .common import Paths, Rejected, encoded, now, sha
+from .common import Paths, Rejected, encoded, now, parse, sha
 from .collectors import make_manifest
 from .drive_runtime import accepted, admit_download, read_rows
 from .guard import Session
 from .retired import is_stopped
-from .mail import MAIL_HOST, browser_class, build_collection, mail_settings, mail_sources, scan_inbox, teacher_list
+from .mail import MAIL_HOST, browser_class, build_collection, collecting, mail_settings, mail_sources, scan_inbox, teacher_list
 from .storage import POLICY_BASIS, POLICY_REVISION, policy_for
 
 RELOGIN = "school_needs_relogin"
@@ -25,7 +25,9 @@ def collect_mail(session, root, configuration_ref, source_id, browser, cfg, cfg_
     try:
         if not browser.signed_in:
             browser.open_inbox(cfg)
-        kept, raws, terminal, gaps, stats = scan_inbox(browser.list_page, browser.fetch, cfg, settings["course_id"], today)
+        sources = parse(paths.input(configuration_ref).read_bytes())["sources"]
+        kept, raws, terminal, gaps, stats = scan_inbox(browser.list_page, browser.fetch, collecting(cfg, sources, today),
+                                                       settings["course_id"], today)
         observed = now()
         for raw in raws.values():   # the teacher's mail exactly as received, kept as evidence (rule 1)
             paths.immutable("data/collection/raw/" + sha(raw) + ".eml", raw)

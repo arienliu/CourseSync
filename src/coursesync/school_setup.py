@@ -9,7 +9,7 @@ The user signs in in one visible window of the dedicated school profile (like sc
 3. Each course's public guide (gap.pkg_guide.viewGap, no personal data) is read in the same window for its lecturers,
    co-lecturers and tutors (M11 step 3, D77); they go into the proposed teacher list.
 4. A proposed config and teacher list are written as NEW files. Nothing is overwritten, no source is removed,
-   nothing is written to the ledger. `config-update` shows the proposed config as a plan to accept.
+   nothing is written to the ledger. `config-update --accept-proposal` shows what the proposal adds, as a plan to accept.
 See docs/SOURCES.md §2.3 for what the portal shows.
 """
 import copy
@@ -275,7 +275,7 @@ PARTICLES = {"d", "da", "dal", "dall", "dalla", "de", "dei", "degli", "del", "de
 
 def listed_as(teacher, full):
     """Is `full` (in any order) this list entry? Like mail-check: every word of the last name and the first name's
-    first word must be words of it, so 'Spano' Antonia Teresa' is the entry first 'Antonia', last 'Spano'."""
+    first word must be words of it, so 'Bertoli' Carla Teresa' is the entry first 'Carla', last 'Bertoli'."""
     words = {letters(w) for w in full.split()}
     first = (teacher.get("first") or "").split()
     need = {letters(w) for w in (teacher.get("last") or "").split()} | ({letters(first[0])} if first else set())
@@ -352,7 +352,7 @@ def propose(found, existing, template, with_mail=True):
         cfg["courses"].append(entry)
         return cid
 
-    def add_sources(cid, page, name, year_tag):
+    def add_sources(cid, page, name, year_tag, mail=True):
         sid = unique(f"polito_{cid}_{year_tag}", sources)
         cfg["sources"].append({"source_id": sid, "kind": "polito_course", "enabled": False, "course_id": cid,
             "course_code": page["code"], "course_name": name, "academic_year": page["year"],
@@ -360,7 +360,7 @@ def propose(found, existing, template, with_mail=True):
             "teaching_assignment_id": page["number"], "sections": ["news", "material"],
             "course_mapping_status": "confirmed_by_school_setup",
             **({"teaching_period": page["teaching_period"]} if page.get("teaching_period") else {})})
-        add_mail(cid, year_tag)
+        if mail: add_mail(cid, year_tag)
         added.append({"course_id": cid, "source_id": sid, "code": page["code"], "page": page["number"], "name": name,
                       "letters": page["letters"], "year": page["year"], "teachers": page["teachers"]})
 
@@ -376,6 +376,11 @@ def propose(found, existing, template, with_mail=True):
         year_tag = pages[0]["year"].replace("/", "_")
         known = [s for s in cfg["sources"] if s.get("kind") == "polito_course" and s.get("course_code") == code]
         parents = {c["parent_course_id"] for c in cfg["courses"] for s in known if c["course_id"] == s["course_id"]}
+        single = sorted({s["course_id"] for s in known for c in cfg["courses"] if c["course_id"] == s["course_id"] and c["parent_course_id"] is None})
+        if single:   # another page of a course already listed as one course: it joins it, as course-add does (review 2026-12-04)
+            for page in pages:
+                add_sources(single[0], page, page["heading_name"] or page["listed_name"], year_tag, mail=False)
+            continue
         if len(pages) + len(known) == 1 and not pages[0]["has_modules"]:   # modules: from the course list only
             page = pages[0]
             name = page["heading_name"] or page["listed_name"]
@@ -422,7 +427,7 @@ def propose_mail(added, existing, template, today, extra=()):
         elsewhere = [t["course_id"] for t in cfg["teachers"] if listed_as(t, e["name"])]
         if elsewhere:   # mail-check files a teacher's mail under their first entry on the list
             check.append(f"{e['name']}: on the list for {', '.join(sorted(set(elsewhere)))} and now {e['course_id']}; "
-                         f"their mail is filed under {elsewhere[0]}, their first entry")
+                         f"their mail is filed under {elsewhere[0]}, their first entry whose mail is collected")
         role = "co-lecturer or tutor" if e["co"] else "lecturer"
         cfg["teachers"].append({"first": first, "last": last, "course_id": e["course_id"],
                                 "basis": f"school-setup: {role} in the public course guide ({e['code']}, {e['year']})"})
@@ -474,7 +479,9 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
     mail_template = parse(paths.input(MAIL_TEMPLATE).read_bytes())
     listed = course_list(portal.sign_in(timeout))   # the raw response is not kept
     found, left_out = check_pages(listed, page_links(portal.links()), portal.observe)
-    cfg, added, already = propose(found, existing, template)
+    # A course list with no e-mail source left (source-remove --all-mail) gets none for new courses either.
+    wants_mail = existing is None or any(s.get("kind") == "polito_mail" for s in existing["sources"])
+    cfg, added, already = propose(found, existing, template, with_mail=wants_mail)
     guide_notes = []   # M11 step 3: co-lecturers and tutors from each course's public guide
     extra = guide_extras(found, cfg if cfg is not None else existing, portal.guide, guide_notes)
     mail, check = propose_mail(added, existing_mail, mail_template, today or date.today().isoformat(), extra)

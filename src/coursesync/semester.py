@@ -17,6 +17,7 @@ the config change is accepted exactly like `config-update --apply`. Proposal fil
 import json
 import re
 from datetime import date
+from pathlib import Path
 from .common import Paths, Rejected, parse, sha
 from .config_update import change_config, idle_ledger, keep_and_write
 from .mail import letters
@@ -116,6 +117,19 @@ def name(t):
     return f"{t.get('first', '')} {t.get('last', '')} ({t.get('course_id')})"
 
 
+def kept_versions(paths, relative):
+    """The older copies keep_and_write kept of a config file (config/sources.old-<stamp>.local.json), parsed; unreadable ones skipped."""
+    from .config_update import kept_name
+    pattern = Path(kept_name(relative, "*")).name
+    out = []
+    for p in sorted(paths.inside(relative).parent.glob(pattern)):
+        try:
+            out.append(parse(p.read_bytes()))
+        except (OSError, ValueError, Rejected):
+            continue
+    return out
+
+
 def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
     """CLI entry: add what school-setup's newest proposals have and the config and teacher list don't."""
     from .school_setup import MAIL_PROPOSED, PROPOSED
@@ -137,14 +151,29 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
                 if c["course_id"] not in courses:
                     cfg["courses"].append(c); out["courses_added"].append(c["course_id"])
             current = {s["source_id"]: s for s in cfg["sources"]}
+            # Review 2026-12-04: a proposal is a whole config. What the user took out since (source-remove, all e-mail)
+            # must not come back with it: a source an older kept copy of the config had is not added again, and with
+            # no e-mail source left (source-remove --all-mail) no e-mail source is added (teacher-add opts back in).
+            removed = {s["source_id"] for old in kept_versions(paths, config) for s in old.get("sources", [])} - sources
+            no_mail = not any(s.get("kind") == "polito_mail" for s in cfg["sources"])
             for s in new["sources"]:
                 if s["source_id"] not in sources:
+                    if s["source_id"] in removed:
+                        out.setdefault("removed_not_added_again", []).append(s["source_id"]); continue
+                    if s.get("kind") == "polito_mail" and no_mail:
+                        out.setdefault("mail_not_added", []).append(s["source_id"]); continue
                     cfg["sources"].append(s); out["sources_added"].append(s["source_id"])
                     continue
                 # M10: the one setting a proposal may add to a page already in the config, when it has none yet.
                 same = current[s["source_id"]]
-                if s.get("teaching_period") and "teaching_period" not in same and same.get("kind") == "polito_course"                         and all(same.get(k) == s.get(k) for k in ("course_code", "teaching_assignment_id", "academic_year")):
+                if s.get("teaching_period") and "teaching_period" not in same and same.get("kind") == "polito_course" \
+                        and all(same.get(k) == s.get(k) for k in ("course_code", "teaching_assignment_id", "academic_year")):
                     same["teaching_period"] = s["teaching_period"]; out.setdefault("periods_added", []).append(s["source_id"])
+            # A new course left with no source (its pages were skipped above) is not added either, as source-remove does.
+            used = {s["course_id"] for s in cfg["sources"]}
+            used |= {c["parent_course_id"] for c in cfg["courses"] if c["course_id"] in used}
+            cfg["courses"] = [c for c in cfg["courses"] if c["course_id"] in courses or c["course_id"] in used]
+            out["courses_added"] = [c for c in out["courses_added"] if c in used]
             stopped = keep_mail_stopped(before, cfg)
             if stopped:
                 out.update(mail_added_stopped=stopped, mail_note=STOPPED_NOTE)
@@ -158,9 +187,12 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
             known = {c["course_id"] for c in cfg["courses"]}   # including the courses just added
             key = lambda t: (letters(t.get("first", "") + t.get("last", "")), t.get("course_id"))   # as school-setup compares
             have = {key(t) for t in mail["teachers"]}
+            gone = {key(t) for old in kept_versions(paths, mail_config) for t in old.get("teachers", [])} - have   # teacher-remove
             for t in new.get("teachers", []):
                 if key(t) in have:
                     continue
+                if key(t) in gone:
+                    out.setdefault("removed_not_added_again", []).append(name(t)); continue
                 if t.get("course_id") not in known:   # a course the config doesn't have: its mail would match nothing
                     out.setdefault("teachers_skipped", []).append(name(t))
                     continue

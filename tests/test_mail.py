@@ -211,6 +211,13 @@ class MailLedger(unittest.TestCase):
         place = [p for p in __import__("coursesync.reading", fromlist=["placements"]).placements(c.l.db).values() if p["name"].endswith(".pdf")]
         self.assertEqual(place[0]["folder"], "E-mail")
 
+    def test_a_teacher_of_two_courses_is_filed_under_one_that_collects_mail(self):
+        """Review 2026-12-04: listed first for a course with no mail source, a teacher's mail still reaches geomatics."""
+        self.cfg = {**self.cfg, "teachers": [{"first": "Mario", "last": "Rossi", "course_id": "building_physics_1", "basis": "test"},
+                                             *self.cfg["teachers"]]}
+        collected, saved = self.collect(message(sent=datetime(2026, 10, 19, 8, tzinfo=timezone.utc)))
+        self.assertEqual((collected["stats"]["other_course"], len(saved)), (0, 1))
+
     def test_same_mail_next_run_needs_no_new_copy_and_earns_no_updates(self):
         c = self.c
         raw = message(sent=datetime(2026, 10, 19, 8, tzinfo=timezone.utc))

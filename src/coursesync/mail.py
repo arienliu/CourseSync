@@ -113,6 +113,15 @@ def teacher_for(cfg, name, address):
     return None
 
 
+def collecting(cfg, sources, today):
+    """The teacher list with only the teachers of courses whose mail is collected (a mail source, not stopped). A
+    teacher listed for two courses has their mail filed under the first entry (teacher_for); if that course has no
+    mail source or its mail is stopped, the mail goes to the next one instead of being lost (review 2026-12-04)."""
+    from .retired import is_stopped
+    active = {s.get("course_id") for s in sources if s.get("kind") == "polito_mail" and not is_stopped(s, today)}
+    return {**cfg, "teachers": [t for t in cfg["teachers"] if t.get("course_id") in active]}
+
+
 def list_day(label, today):
     """The day a list row shows ("2026-10-28 15:04", "Oggi 10:00", "Ieri", "Lun 16:09"), or None if unknown."""
     label = (label or "").strip().lower()

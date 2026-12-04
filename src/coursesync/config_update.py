@@ -25,6 +25,32 @@ def accepted_config(ledger):
     return revision, parse(ledger.verify_artifact(row[0]))
 
 
+def place(source):
+    """What a source collects from: one school page, one Drive folder, one course's teachers' mail."""
+    kind = source.get("kind")
+    if kind == "polito_course":
+        return ("school page", source.get("course_code"), str(source.get("teaching_assignment_id")), source.get("academic_year"))
+    if kind == "google_drive_folder":
+        return ("Drive folder", source.get("folder_id"))
+    if kind == "polito_mail":
+        return ("e-mail of course", source.get("course_id"))
+    return None
+
+
+def duplicates(new, known=()):
+    """Review 2026-12-04: a new source (one whose source_id is not in `known`) that collects from the same place as
+    another source would download everything twice under two names. Returns the refusal lines."""
+    seen, out = {}, []
+    for s in new["sources"]:
+        key = place(s)
+        if key is None:
+            continue
+        other = seen.setdefault(key, s["source_id"])
+        if other != s["source_id"] and not (other in known and s["source_id"] in known):
+            out.append(f"{s['source_id']}: the same {key[0]} as {other} ({', '.join(map(str, key[1:]))})")
+    return out
+
+
 def plan_config(ledger, relative, raw=None):
     """What accepting the file `relative` would change; `raw` plans bytes not written yet (change_config)."""
     raw = ledger.paths.input(relative).read_bytes() if raw is None else raw
@@ -37,6 +63,7 @@ def plan_config(ledger, relative, raw=None):
     new_sources = {s["source_id"]: s for s in new["sources"]}
     if len(new_sources) != len(new["sources"]):
         plan["refused"].append("duplicate source_id")
+    plan["refused"] += duplicates(new, old_sources)
     for sid, before in old_sources.items():
         after = new_sources.get(sid)
         if after is None:
@@ -56,6 +83,8 @@ def plan_config(ledger, relative, raw=None):
             plan["courses_added"].append(c["course_id"])
         elif before.get("parent_course_id") != c.get("parent_course_id") or before["course_name"] != c["course_name"]:
             plan["refused"].append(f"course {c['course_id']}: name or parent changed")
+        else:   # wiki folder, prefix, hints, teaching_unit: shown like a source's settings (review 2026-12-04)
+            plan["settings_changed"] += [f"course {c['course_id']}.{k}" for k in sorted(set(before) | set(c)) if before.get(k) != c.get(k)]
     for cid in set(old_courses) - {c["course_id"] for c in new["courses"]}:
         plan["refused"].append(f"course {cid}: removed")
     for key in sorted(set(old) | set(new)):
@@ -82,7 +111,8 @@ def apply_config(ledger, plan):
 
 def kept_name(relative, stamp):
     """config/sources.local.json -> config/sources.old-20261204T091500.local.json (still ignored by Git)."""
-    return relative[:-len(".local.json")] + f".old-{stamp}.local.json" if relative.endswith(".local.json")         else relative + f".old-{stamp}"
+    return relative[:-len(".local.json")] + f".old-{stamp}.local.json" if relative.endswith(".local.json") \
+        else relative + f".old-{stamp}"
 
 
 def keep_and_write(paths, relative, new_bytes):
@@ -95,7 +125,7 @@ def keep_and_write(paths, relative, new_bytes):
         kept = kept_name(relative, stamp + ("" if n == 1 else f"-{n}"))
         try:
             with paths.inside(kept).open("xb") as stream:   # never replaces a file
-                stream.write(old)
+                stream.write(old); stream.flush(); os.fsync(stream.fileno())   # on disk before the new file replaces it
             break
         except FileExistsError:
             continue
@@ -144,6 +174,9 @@ def unrecorded_change(paths, relative, new_bytes, based_on, apply):
     if sha(old) != based_on:
         raise Rejected("config_changed_meanwhile")
     Ledger.check_config_shape(SimpleNamespace(paths=paths), parse(new_bytes))
+    twice = duplicates(parse(new_bytes), {s["source_id"] for s in parse(old)["sources"]})
+    if twice:
+        raise Rejected("source_already_listed", "; ".join(twice))
     out = {"config": relative, "recorded_by_a_run": False, "changed": new_bytes != old, "applied": False}
     if apply and out["changed"]:
         out["old_file_kept_as"], _ = keep_and_write(paths, relative, new_bytes)
@@ -160,12 +193,15 @@ def change_config(ledger, relative, new_bytes, based_on, apply=False, paths=None
     `ledger` None (or a ledger no run has registered a config in): see unrecorded_change; `paths` is then needed."""
     if ledger is None or not ledger.db.execute("SELECT 1 FROM sources LIMIT 1").fetchone():
         return unrecorded_change(paths or ledger.paths, relative, new_bytes, based_on, apply)
-    revision, _ = accepted_config(ledger)
+    revision, accepted = accepted_config(ledger)
     current = sha(ledger.paths.input(relative).read_bytes())
     if current != revision:
         raise Rejected("config_has_unaccepted_changes")   # accept or undo the hand edit first (config-update)
     if current != based_on:
         raise Rejected("config_changed_meanwhile")         # someone changed it since it was read: run the command again
+    twice = duplicates(parse(new_bytes), {s["source_id"] for s in accepted["sources"]})
+    if twice:
+        raise Rejected("source_already_listed", "; ".join(twice))   # the command added a page, folder or mail already there
     plan = plan_config(ledger, relative, new_bytes)
     if plan["refused"]:
         raise Rejected("config_identity_change_refused", "; ".join(plan["refused"]))
