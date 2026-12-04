@@ -17,6 +17,7 @@ The project is built in small milestones. Each ends with something that really w
 | M5 | One week of real manual runs → **MVP done** | ✅ **MVP done** (accepted by the user 2026-12-04): manual part 2026-10-23 (D43), then the scheduled runs of M6 (TESTING F5) |
 | M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
+| M8 | First real users: classmates from other majors install it from a clean clone | ⬜ Plan approved 2026-12-04; step 1 next |
 
 ## M1 — Ledger and file import ✅
 
@@ -136,6 +137,44 @@ Learned on day 2:
    2. ✅ (2026-10-25; the "School needs you" line is in WIKI §5.2) Docs: DAILY_RUN gets a "run CourseSync, I'm here" variant of step 2, a new "School needs you" row in §4 and the command in §2.1; the scheduled prompt gets the report line.
    3. ✅ (2026-10-25, "run CourseSync, I'm here") The user signed in. All six school pages were checked in one window, all six resumed, no warnings; the report listed the new Geomatics announcement ([TESTING.md](TESTING.md) §3). No file was due, so no download went through this route yet. Real test, while the certificate is still expired: the user runs it and signs in. Expected: the six sources are checked, the downloads are verified and paused sources are resumed. The next report lists what was found.
    - Still to confirm on the first day a school file is due: whether file downloads on `didattica.polito.it` also open without the expired server. The incognito test only showed the course pages.
+
+## M8 — First real users ⬜
+
+**Approved by the user 2026-12-04.** Decided at the same time:
+- **Two testers:** one from another architecture studio, one from engineering. The user finds them; Claude never contacts anyone.
+- **The tester chooses how to report:** a public GitHub issue, or a private message to the user, who passes it on. Both use the same template, with only reason codes and the `support-info` output.
+- **A tester without a paid Claude plan still tests, collection only:** install, `school-setup`, sign-in and `school-check` with downloads, but no reading and no report. For them, "done" means a complete `school-check`.
+
+**Goal.** One or two classmates from other majors (another studio, an engineering course) install CourseSync **on their own computers from a clean clone**, with nothing but [GETTING_STARTED.md](GETTING_STARTED.md), and reach their first report. We learn what breaks **without ever seeing their course material or personal data**: they send only reason codes and a summary the program makes for them.
+
+Why now: M7 made CourseSync work for any course on paper and with a made-up course, but only the author has run it, on the computer it was built on.
+
+1. **A safe way to report problems** (code + docs, before anyone tests).
+   - A new `support-info` command prints a short summary a tester can paste anywhere: CourseSync version, Windows and Python versions, whether Poppler/LibreOffice/Chrome are found, how many courses and sources of each kind, and for each source (numbered, e.g. `school 3`, never named) its last check and `reason_code`, plus the last run's reason codes. It prints **no** course names or codes, teachers, file names, paths, e-mail or user name. Tests check exactly that.
+   - A GitHub issue template "Test report": which guide step, the command, the `reason_code`, the `support-info` output, what was confusing, with a warning never to paste course material, e-mails or screenshots of course pages.
+   - `docs/TESTERS.md`: what we ask of a tester (time needed, what to report), what we never ask, and how to remove everything afterwards (the folder and the school profile).
+2. **A dry run of the guide from a clean clone** on the author's computer (a new short folder, steps 1–4 exactly as written), plus a check on paper of the risks a new computer brings. Fix what breaks before the testers start. Risks to check:
+   - a Windows user name with accents or spaces in `%LOCALAPPDATA%`;
+   - a Desktop or Documents folder synced by OneDrive;
+   - Chrome installed in an unusual place, or only Edge;
+   - antivirus software blocking the automated browser;
+   - an Italian-language portal;
+   - courses with no teacher, no files, no Drive or no modules, and courses from other years (first year vs third);
+   - an exam type that stays "unknown".
+3. **The test** (the user finds the testers). Ideally tester A from another architecture studio, with a Drive folder whose hand-in folders have different names, and tester B from engineering, with plain courses and no Drive. They follow the guide alone: install, `school-setup`, `school-login`, the first "run CourseSync". They report every stop through the issue template.
+4. **Sort and fix**, in this order:
+   1. **Safety and privacy**: another student's upload collected, or personal data in any output. Testers pause and it is fixed the same day.
+   2. **Blockers**: install or first run cannot finish.
+   3. **Wrong results**: missed files, a wrong "no updates", a wrong course or section.
+   4. **Confusing guide text.**
+   5. **Wishes** → a list for M9.
+
+   Each fix is one tested commit. After the user says to push, testers update with `git pull`.
+5. **A week of use.** Testers keep running it (by hand or scheduled) for about a week and send `support-info` once at the end, so we see whether their runs stay healthy, still without seeing their data.
+
+**Done when:** each tester got from a clean clone to a published report, or every stop they hit gave a `reason_code` and is fixed. No safety issue is open. What we learned is in [TESTING.md](TESTING.md) without any tester's data, and the guide is updated.
+
+**Not in M8:** a one-click installer, Mac, inviting students beyond these classmates (that needs PoliTo IT's OK first, [PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md#7-after-m7-not-planned-in-detail)).
 
 ## Extras after the MVP
 
