@@ -21,6 +21,7 @@ The project is built in small milestones. Each ends with something that really w
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
 | M10 | A new semester: add the new courses, retire the finished ones | ✅ Done 2026-12-04 on synthetic data: retired courses checked weekly (`run-sources`, D72), `course-retire` and `config-update --accept-proposal` (D73), the report's retire suggestion (D74), a year rehearsal test, guide §6.1. Not yet tried on the real portal at a semester change |
 | M11 | No hand-editing: the Drive folder and teachers by command | ✅ 2026-12-04 (`drive-add`, `teacher-add`, `teacher-remove` D76; co-lecturers and tutors from the course guide D77; `course-add`, `source-remove` D78) |
+| M12 | Mac support | 📝 Proposed 2026-12-04, waits for the user's go: no Mac here to test on |
 
 ## M1 — Ledger and file import ✅
 
@@ -269,6 +270,28 @@ Why: a hand edit can drop a hand-in folder (other students' uploads would be col
 4. ✅ 2026-12-04 (D78) **Tests, both guides, review.** The guide's "By hand" steps become the commands: `course-add` (a missed course, or every course when `school-setup` can't read the portal) and `source-remove` (before the first run only); a test sets a student up from an empty config folder with commands only. The author's config works unchanged (`run-sources`: 6 school, 1 Drive, 7 mail; `source-remove` refused).
 
 **Done when:** on synthetic data a student can add a Drive folder and change the teacher list with commands only; every change is checked, shown first, and keeps the old file; the author's config works unchanged.
+
+## M12 — Mac support 📝
+
+**Proposed 2026-12-04, not approved.** The last big barrier for "any PoliTo student" ([PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md)). Read-only inventory of what is Windows-only today:
+
+| Piece | Today | On a Mac |
+| --- | --- | --- |
+| Run lock (`guard.Mutex`) | Windows mutex | `fcntl` lock file: already there as a fallback, never tested |
+| Crash check (`guard.process_birth`) | Windows process start time | **Broken**: reads Linux's `/proc`; needs `ps -o lstart= -p <pid>` |
+| School and LibreOffice profiles | `%LOCALAPPDATA%\CourseSync\…` | `~/Library/Application Support/CourseSync/…` |
+| Poppler and LibreOffice (`tools.py`) | winget, Program Files | Homebrew (`/opt/homebrew/bin`), `/Applications/LibreOffice.app` |
+| Install (`setup.ps1`, `setup-check`) | PowerShell + winget; `setup-check` refuses other systems | `setup.sh` with Homebrew |
+| My-work shortcuts (D53, made by Claude) | `.lnk` files | symbolic links |
+| The guide | PowerShell commands, `\` paths | Terminal (zsh) commands |
+
+Already fine on a Mac: hard links (library), the no-replace file write, Chrome through Playwright, the Claude desktop app's scheduled task.
+
+1. **A platform layer** (`platform.py`): the profile folder, the crash check and the tool search per system; Windows behaviour unchanged, proved by the existing tests. Testable here.
+2. **`setup.sh` and `setup-check` on macOS.** Written here; **untested until a Mac user tries it** (like M8's testers).
+3. **Both guides with Mac steps** (Terminal commands next to PowerShell ones).
+
+**Done when:** all tests pass on Windows unchanged, and one Mac user installs from a clean clone and runs `school-check` and `drive-check`. Until then the Mac support is marked "not yet tested".
 
 ## Extras after the MVP
 
