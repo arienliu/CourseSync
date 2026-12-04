@@ -40,6 +40,7 @@ def source_status(db, source, run_started, since, table=None, configured=None, t
                         + (" AND observed_from<?" if run_started else ""),
                         (source["source_id"],) + ((run_started,) if run_started else ())).fetchone()[0]
     out["retired"] = configured.get("retired") if retired.is_retired(configured, today) else None
+    out["stopped"] = configured.get("stopped") if retired.is_stopped(configured, today) else None   # D81: never "not checked"
     out["due_today"] = retired.due(configured, retired.local_day(before), today)
     # M10, R2: a course whose semester and exam session are over is suggested for retiring (never retired by itself).
     over = None if out["retired"] or configured.get("retired") else retired.finished_on(configured)
@@ -112,9 +113,10 @@ def paused_tasks(db, source):
     return [r for r in rows if r["remote_resource_id"] not in blocked]
 
 
-def paused_files(db, sources, table):
+def paused_files(db, sources, table, stopped=frozenset()):
     """D69: every paused download: what, how many tries and the last one, why, whether an older copy is saved, and
-    whether the program tries again by itself ("retry": "next check") or a person must decide ("you")."""
+    whether the program tries again by itself ("retry": "next check") or a person must decide ("you"). A source in
+    `stopped` (mail the user stopped, D81) has no next check: always "you"."""
     out = []
     for s in sources:
         for row in paused_tasks(db, s):
@@ -126,7 +128,7 @@ def paused_files(db, sources, table):
             out.append({"source_id": s["source_id"], "course": table.folder(s["course_id"]), "name": row["display_name"],
                         "saved_before": row["latest_saved_version_id"] is not None, "error_code": last and last["error_code"],
                         "tries": db.execute("SELECT count(*) FROM attempts WHERE task_id=?", (row["task_id"],)).fetchone()[0],
-                        "last_try": local(last and last["ended_at"]), "retry": "next check" if again else "you"})
+                        "last_try": local(last and last["ended_at"]), "retry": "next check" if again and s["source_id"] not in stopped else "you"})
     return out
 
 
@@ -178,7 +180,7 @@ def report_status(root, since=None, now=None, pdf_pages=None):
         configured = {s["source_id"]: s for s in (courses.registered(db) or {"sources": []})["sources"]}
         today = retired.local_day(window) if window else moment.date()   # the run's day, as run-sources saw it at the start
         sources = [source_status(db, s, window, since, table, configured.get(s["source_id"]), today) for s in all_sources]
-        paused = paused_files(db, all_sources, table)
+        paused = paused_files(db, all_sources, table, {s["source_id"] for s in sources if s["stopped"]})
         held_items = [{**h, "source_id": s["source_id"]} for s in db.execute("SELECT source_id FROM sources WHERE kind='google_drive_folder'")
                       for h in held(db, s["source_id"])]
         library = {e["version_id"]: e for e in library_plan(db)}

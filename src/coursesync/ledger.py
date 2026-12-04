@@ -162,8 +162,9 @@ class Ledger:
                 raise Rejected("m1_requires_disabled_configuration")
             if s.get("kind") == "google_drive_folder":
                 blocked_rules(s)   # hand-in folders declared (M7 step 2)
-            from .retired import retired_on
+            from .retired import retired_on, stopped_on
             retired_on(s)   # a retired course's date is well-formed, and mail is never retired (M10)
+            stopped_on(s)   # only mail is stopped, with a well-formed date (D81)
             for key in ("source_id", "kind", "course_id"):
                 text(s[key])
 

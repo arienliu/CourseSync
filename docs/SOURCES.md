@@ -240,6 +240,7 @@ Decided by the user on 2026-11-05 (VISION 40–46); built and first used the sam
 - A kept mail is an **announcement** `mail:<16 hex of its Message-ID's SHA-256>` (news anchor `am<16 hex>-<sha8>`) whose text starts with From, Subject, Date and the attachment names. Each attachment is a **file** `mail:<key>:<n>` named `<date> <teacher> - <file name>` in the folder `E-mail`, with its MD5, so an unchanged attachment is not copied again. The raw mail is kept as `data/collection/raw/<sha256>.eml`.
 - Images shown inside the mail's text (logos, signatures) are not saved as attachments.
 - After fetching, `mail-check` reloads the list and checks that every mail that was unread still is; otherwise it stops and warns.
+- **Stopping (2026-12-04, D81):** `mail-stop` (all mail, or `--course <id>`) gives a mail source the setting `stopped`; from that day `mail-check` never checks it and the report says "stopped by you". Saved mail stays; `mail-stop --undo` resumes.
 - ~~**Known gap:** an `.epub` attachment is saved but reading cannot open it yet~~ — fixed 2026-11-05: `prepare` makes `book.md` (WIKI.md §1); an e-book is a reference book (tier 4) and waits with the backlog.
 
 ### 8.5 Staff list, catch-up and paging (2026-11-05, D57)

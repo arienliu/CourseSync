@@ -16,7 +16,8 @@ from urllib.parse import parse_qs, urlsplit
 from .common import Paths, Rejected, parse, sha
 from .config_update import change_config, idle_ledger, keep_and_write
 from .mail import letters
-from .semester import CONFIG, MAIL_CONFIG, encode
+from .retired import stopped_on
+from .semester import CONFIG, MAIL_CONFIG, STOPPED_NOTE, encode, keep_mail_stopped
 
 DRIVE_ID = re.compile(r"[A-Za-z0-9_-]{10,100}")
 MAIL_TEMPLATE = "config/mail.example.json"
@@ -118,8 +119,11 @@ def change_teachers(root, first, last, course, remove, apply, config, mail_confi
                "teachers_after": len(mail["teachers"])}
         if remove:
             out["note"] = "only future mail from them stops being kept; mail already saved stays"
+        elif any(s["kind"] == "polito_mail" and s["course_id"] == course and stopped_on(s) for s in cfg["sources"]):
+            out["note"] = STOPPED_NOTE   # D81: the teacher is listed, but this course's mail is not collected
         # A teacher's mail is kept only for a course with a mail source (mail.scan_inbox): add one if it has none.
         if not remove and not any(s["kind"] == "polito_mail" and s["course_id"] == course for s in cfg["sources"]):
+            before = [dict(s) for s in cfg["sources"]]
             taken, sid, n = {s["source_id"] for s in cfg["sources"]}, f"mail_{course}", 1
             while sid in taken:
                 n += 1; sid = f"mail_{course}_{n}"
@@ -127,6 +131,8 @@ def change_teachers(root, first, last, course, remove, apply, config, mail_confi
                                    "mailbox": "mail.studenti.polito.it", "teacher_list": mail_config,
                                    "note": "Teachers' mail for this course from the PoliTo student inbox, read-only (D56)"})
             out["mail_source_added"] = sid
+            if keep_mail_stopped(before, cfg):
+                out.update(mail_added_stopped=[sid], note=STOPPED_NOTE)
             out["config"] = change_config(ledger, config, encode(cfg), sha(raw), apply, paths)   # checked first, then written
         if apply:
             try:
@@ -194,12 +200,14 @@ def course_add(root, code, page, name, year=None, apply=False, config=CONFIG, ma
                 "course_code": code, "course_name": name, "academic_year": year,
                 "course_entry_url": PORTAL + "sviluppo.chiama_materia?" + urlencode({"incarico": page}),
                 "teaching_assignment_id": page, "sections": ["news", "material"]})
-            added = [{"course_id": same[0], "source_id": sid}]
+            added, stopped = [{"course_id": same[0], "source_id": sid}], []   # a second page: no new mail source
         else:
             found = [{"code": code, "number": page, "year": year, "heading_name": name, "listed_name": name, "letters": None,
                       "teachers": [], "has_modules": False, "teaching_period": None}]
             template = parse(paths.input(TEMPLATE).read_bytes()) if existing is None else None   # only for a new config
+            before = [dict(s) for s in (existing or {"sources": []})["sources"]]
             cfg, added, _ = propose(found, existing, template, with_mail=paths.inside(mail_config).is_file())
+            stopped = keep_mail_stopped(before, cfg)
         for s in cfg["sources"]:
             if s["source_id"] == added[0]["source_id"]:
                 s["course_mapping_status"] = "added_by_course_add"   # not confirmed yet: the first school-check does it
@@ -208,7 +216,8 @@ def course_add(root, code, page, name, year=None, apply=False, config=CONFIG, ma
         out = {"course_id": added[0]["course_id"], "source_id": added[0]["source_id"], "code": code, "page": page,
                "academic_year": year, "sources_added": [s["source_id"] for s in cfg["sources"]
                                                         if s["source_id"] not in {x["source_id"] for x in (existing or {"sources": []})["sources"]}],
-               "next": "the first school-check confirms the page shows this code and number; add its teachers with teacher-add"}
+               "next": "the first school-check confirms the page shows this code and number; add its teachers with teacher-add",
+               **({"mail_added_stopped": stopped, "mail_note": STOPPED_NOTE} if stopped else {})}
         if existing is not None:
             return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, paths)}
         Ledger.check_config_shape(SimpleNamespace(paths=paths), cfg)   # checked like every run checks it

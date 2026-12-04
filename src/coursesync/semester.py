@@ -3,6 +3,10 @@
 `course-retire --course <id>` marks a finished course's school pages and Drive folders as retired (checked once a week,
 retired.py); `--undo` makes them active again. A course with modules (like a studio) retires all its modules.
 
+`mail-stop` (D81) stops collecting teachers' mail: every mail source, or one course's with `--course`, gets the
+setting `stopped` (retired.py) and is no longer checked; the mail already saved stays. `--undo` resumes it. Before the
+first run, `source-remove --all-mail` is the cleaner way (no mail source at all); after it, sources can't be removed.
+
 `config-update --accept-proposal` adds what `school-setup` found: the courses and sources in its proposed config that
 the config does not have yet, and the teachers in its proposed teacher list that the list does not have yet. It only
 adds: nothing in the config is removed or changed, so a retirement or a setting made after the proposal stays.
@@ -16,7 +20,7 @@ from datetime import date
 from .common import Paths, Rejected, parse, sha
 from .config_update import change_config, idle_ledger, keep_and_write
 from .mail import letters
-from .retired import retired_on
+from .retired import retired_on, stopped_on
 
 CONFIG = "config/sources.local.json"
 MAIL_CONFIG = "config/mail.local.json"
@@ -53,6 +57,48 @@ def course_retire(root, course, undo=False, day=None, apply=False, config=CONFIG
         return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, Paths(root))}
 
 
+def mail_stop(root, course=None, undo=False, day=None, apply=False, config=CONFIG):
+    """CLI entry: stop (or with undo, resume) collecting teachers' mail, for every course or one course and its modules."""
+    raw = Paths(root).input(config).read_bytes()
+    cfg = parse(raw)
+    if course is not None and course not in {c["course_id"] for c in cfg["courses"]}:
+        raise Rejected("unknown_course")
+    family = None if course is None else {course} | {c["course_id"] for c in cfg["courses"] if c.get("parent_course_id") == course}
+    targets = [s for s in cfg["sources"] if s["kind"] == "polito_mail" and (family is None or s["course_id"] in family)]
+    if not targets:
+        raise Rejected("no_mail_source")
+    day = stopped_on({"kind": "polito_mail", "stopped": day or date.today().isoformat()}).isoformat()   # well-formed
+    changed = []
+    for s in targets:
+        if undo and "stopped" in s:
+            del s["stopped"]; changed.append(s["source_id"])
+        elif not undo and not (s.get("stopped") and stopped_on(s) <= date.fromisoformat(day)):
+            s["stopped"] = day; changed.append(s["source_id"])   # an earlier (or the same) stop day is kept
+    out = {"course": course or "all", "action": "undo" if undo else "stop", "day": None if undo else day,
+           "sources_changed": changed, "mail_already_saved_stays": True}
+    if not changed:
+        return {**out, "applied": False, "reason": "nothing_to_change"}
+    with idle_ledger(root) as ledger:
+        return {**out, **change_config(ledger, config, encode(cfg), sha(raw), apply, Paths(root))}
+
+
+def keep_mail_stopped(before, cfg):
+    """D81: when the user stopped every mail source, a mail source added later (school-setup's next proposal, course-add,
+    teacher-add) starts stopped too, from the latest stop day: "stop collecting e-mail" also covers courses added later.
+    `before` is the config's sources before the change. Returns the source_ids it stopped."""
+    days = [s.get("stopped") for s in before if s["kind"] == "polito_mail"]
+    if not days or not all(days):
+        return []
+    known, day, stopped = {s["source_id"] for s in before}, max(days), []
+    for s in cfg["sources"]:
+        if s["kind"] == "polito_mail" and s["source_id"] not in known and "stopped" not in s:
+            s["stopped"] = day; stopped.append(s["source_id"])
+    return stopped
+
+
+STOPPED_NOTE = "e-mail is stopped (mail-stop); mail-stop --course <id> --undo collects a course's mail again"
+
+
 def latest(paths, proposed):
     """The newest proposal school-setup wrote: config/x.proposed.local.json, -2, -3 … (school_setup.names). Newest by
     time written, then by number (school-setup reuses a free name, so the highest number is not always the newest)."""
@@ -83,6 +129,7 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
         raw = paths.input(config).read_bytes()
         cfg = parse(raw)
         if proposal:
+            before = [dict(s) for s in cfg["sources"]]
             new = parse(paths.input(proposal).read_bytes())
             courses = {c["course_id"] for c in cfg["courses"]}
             sources = {s["source_id"] for s in cfg["sources"]}
@@ -98,6 +145,9 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
                 same = current[s["source_id"]]
                 if s.get("teaching_period") and "teaching_period" not in same and same.get("kind") == "polito_course"                         and all(same.get(k) == s.get(k) for k in ("course_code", "teaching_assignment_id", "academic_year")):
                     same["teaching_period"] = s["teaching_period"]; out.setdefault("periods_added", []).append(s["source_id"])
+            stopped = keep_mail_stopped(before, cfg)
+            if stopped:
+                out.update(mail_added_stopped=stopped, mail_note=STOPPED_NOTE)
             if out["sources_added"] or out["courses_added"] or out.get("periods_added"):
                 # Checks the whole new config and refuses any clash before anything is written, teachers included.
                 plan = change_config(ledger, config, encode(cfg), sha(raw), apply, paths)

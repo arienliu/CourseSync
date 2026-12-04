@@ -9,6 +9,7 @@ from .common import Paths, Rejected, encoded, now, sha
 from .collectors import make_manifest
 from .drive_runtime import accepted, admit_download, read_rows
 from .guard import Session
+from .retired import is_stopped
 from .mail import MAIL_HOST, browser_class, build_collection, mail_settings, mail_sources, scan_inbox, teacher_list
 from .storage import POLICY_BASIS, POLICY_REVISION, policy_for
 
@@ -97,11 +98,15 @@ def save_attachments(session, root, collected, clock=now):
 
 def mail_check(root, configuration_ref, source_ids=(), *, today=None, browser_factory=None, mail_config=None, resume_evidence=None):
     """Check the inbox for every (or the given) mail source. Read-only in the inbox (VISION 44)."""
-    source_ids = list(source_ids) or mail_sources(root, configuration_ref)
-    if not source_ids or len(set(source_ids)) != len(source_ids): raise Rejected("mail_source_selection_required")
-    for source in source_ids: mail_settings(root, configuration_ref, source)
-    cfg, cfg_sha = teacher_list(root, *([mail_config] if mail_config else []))
     today = today or date.today()
+    if not source_ids and not mail_sources(root, configuration_ref, today) and mail_sources(root, configuration_ref, date.min):
+        raise Rejected("all_mail_stopped")   # every mail source was stopped by the user (D81): nothing to check
+    source_ids = list(source_ids) or mail_sources(root, configuration_ref, today)
+    if not source_ids or len(set(source_ids)) != len(source_ids): raise Rejected("mail_source_selection_required")
+    for source in source_ids:
+        if is_stopped(mail_settings(root, configuration_ref, source), today):
+            raise Rejected("mail_source_stopped", source)   # the user stopped it (D81); mail-stop --undo resumes it
+    cfg, cfg_sha = teacher_list(root, *([mail_config] if mail_config else []))
     factory = browser_factory or (lambda: browser_class()(root))
     outcomes, warnings, stopped, webmail = [], [], None, None
     with Session(root) as session:

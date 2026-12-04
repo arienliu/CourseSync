@@ -56,8 +56,12 @@ def mail_settings(root, configuration_ref, source_id):
     return matches[0]
 
 
-def mail_sources(root, configuration_ref):
-    return [s["source_id"] for s in parse(Paths(root).input(configuration_ref).read_bytes())["sources"] if s["kind"] == "polito_mail"]
+def mail_sources(root, configuration_ref, today=None):
+    """Every mail source in the config except the ones the user stopped (D81)."""
+    from .retired import is_stopped
+    today = today or date.today()
+    return [s["source_id"] for s in parse(Paths(root).input(configuration_ref).read_bytes())["sources"]
+            if s["kind"] == "polito_mail" and not is_stopped(s, today)]
 
 
 def teacher_list(root, relative=MAIL_CONFIG):

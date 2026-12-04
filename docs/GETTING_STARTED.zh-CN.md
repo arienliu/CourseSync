@@ -104,7 +104,7 @@ winget install --id TheDocumentFoundation.LibreOffice --exact
 
 **a) Studio 的 Drive 文件夹（可选）。** 门户上看不到它。如果你的 studio 有一个**无需登录**就能打开的共享 Google Drive 文件夹（"知道链接的任何人"），就在这个文件夹中打开 Claude Code（见 [§5](#5-第一次运行配合-claude)），然后说："添加我的 studio 的 Drive 文件夹 `<链接>`；学生提交作业的文件夹叫……"。Claude 会运行 `drive-add --link <链接> --course <course_id> --hand-in <文件夹>`（每个提交文件夹一个 `--hand-in`；如果没有，就用 `--no-hand-in`）：它先显示要添加什么，只有加上 `--apply` 才会添加，并保留你的旧文件。提交文件夹永远不会被打开，所以其他学生上传的文件永远不会被收集；之后新出现的文件夹会先暂缓，由你决定。
 
-**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。`school-setup` 会提议每个课程页面上的老师，以及（对每门保存老师邮件的课）它的公开课程指南（course guide）里列出的所有人：每个班的主讲老师、合作讲师和助教（别的班的助教不会给你发邮件，所以加上也没有坏处）。三个词或更长的名字会列在 `names_to_check` 里，因为指南把姓写在前面，名和姓的拆分只是猜测：请检查。如果要加指南里没有的人（比如设计课的助理），就说 "add teacher <名> <姓> to <课程>"：Claude 会运行 `teacher-add --first <名> --last <姓> --course <course_id>`（然后加上 `--apply`；如果这门课还没有邮件来源，它也会一起添加）。`teacher-remove` 会停止保存某位老师今后的邮件；已经保存的邮件保留。旧名单总会保留在新名单旁边。如果完全不需要邮件功能，就在第 4 步之前让 Claude 运行 `source-remove --all-mail`（然后加上 `--apply`）。
+**b) 老师的邮件（可选）。** CourseSync 会保存 `config\mail.local.json` 名单上的老师发到你学生邮箱的邮件（只读：不会发送任何邮件，也不会把邮件标记为已读）。`school-setup` 会提议每个课程页面上的老师，以及（对每门保存老师邮件的课）它的公开课程指南（course guide）里列出的所有人：每个班的主讲老师、合作讲师和助教（别的班的助教不会给你发邮件，所以加上也没有坏处）。三个词或更长的名字会列在 `names_to_check` 里，因为指南把姓写在前面，名和姓的拆分只是猜测：请检查。如果要加指南里没有的人（比如设计课的助理），就说 "add teacher <名> <姓> to <课程>"：Claude 会运行 `teacher-add --first <名> --last <姓> --course <course_id>`（然后加上 `--apply`；如果这门课还没有邮件来源，它也会一起添加）。`teacher-remove` 会停止保存某位老师今后的邮件；已经保存的邮件保留。旧名单总会保留在新名单旁边。如果完全不需要邮件功能，就在第 4 步之前让 Claude 运行 `source-remove --all-mail`（然后加上 `--apply`）。第一次运行之后改主意了？说 *"stop collecting e-mail"*（或 *"… for <课程>"*）：Claude 会运行 `mail-stop`（只停一门课用 `--course <id>`），然后加上 `--apply`。已经保存的邮件保留，报告里会显示 *"stopped"*。全部邮件都停止后，之后添加的课程的邮件也是停止的。说 *"collect e-mail again"* 会运行 `mail-stop --undo`。
 
 **如果 school-setup 漏掉了某门课。** 让 Claude 添加它：`course-add --code <代码> --page <编号> --name "<名称>"`（然后加上 `--apply`；如果你的列表里还没有任何课，再加 `--year 2026/27`）。如果 `school-setup` 完全无法使用（因为门户改版而带着 `reason_code` 停下），就用这个办法添加每一门课：第一次 `course-add` 会写出你的列表。然后用 `teacher-add` 添加老师。没有人需要手动改文件。课程代码在课程页面上、课程名称前面。页面编号在课程标题下方的下拉框里（"Links to course pages from other academic years"）：在它上面点右键，选择**检查**（Inspect），在 `<option … selected …>` 那一行读出 `to_inc=` 后面的数字。同一个班的学生编号相同。Claude 可以和你一起做。第一次 `school-check` 会打开每个页面，如果页面显示的不是这个代码和编号，它会在下载任何东西之前停下。在第一次运行之后添加课程时，请把编号核对两遍：之后这个页面就不能再删除，编号错了会让每次运行都失败（`course-retire` 可以让它变成每周一次）。
 
@@ -226,7 +226,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `config_identity_change_refused` | 这个改动会改变一个已有课程页面或文件夹的身份 | 用 `support-info` 报告（§10） |
 | `no_school_page_due_today` | 所有学校页面都已退休，并且一周内检查过 | 不用做什么；每周的检查会自动进行（§6.1） |
 | `config_has_unaccepted_changes`、`config_changed_meanwhile` | 你的课程列表被手动改过但还没被接受，或在命令运行时被改了 | 请 Claude 给你看这个改动（`config-update`，它不会改任何东西），并告诉它是否保留；然后再试 |
-| `unknown_course`、`course_has_no_school_or_drive_source`、`invalid_retired_date`、`retired_not_for_mail` | `course-retire` 收到了它无法使用的课程或日期 | 使用课程列表中的 `course_id`，日期写成 YYYY-MM-DD；邮件从不退休（§6.1） |
+| `unknown_course`、`course_has_no_school_or_drive_source`、`invalid_retired_date`、`retired_not_for_mail` | `course-retire` 收到了它无法使用的课程或日期 | 使用课程列表中的 `course_id`，日期写成 YYYY-MM-DD；邮件从不退休，而是用 `mail-stop` 停止（§3 b） |
+| `no_mail_source`、`invalid_stopped_date`、`stopped_only_for_mail` | `mail-stop` 收到了没有邮件来源的课程或它无法使用的日期，或者某个学校页面或 Drive 文件夹带有 `stopped` | 使用保存老师邮件的课程的 `course_id`，日期写成 YYYY-MM-DD；页面和文件夹要用退休（§6.1） |
+| `all_mail_stopped`、`mail_source_stopped` | 你已停止收取这些邮件（`mail-stop`） | 不用做什么；`mail-stop --undo` 会重新收取（§3 b） |
 | `no_proposal_found`、`accept_proposal_uses_the_config_file` | 还没有 `school-setup` 的建议文件，或者 `--accept-proposal` 和 `--file` 一起用了 | 先运行 `school-setup`；`--accept-proposal` 总是使用你的课程列表 |
 | `config_added_but_teacher_list_not_written`、`config_file_not_restored` | 配置改动只完成了一半（例如文件正被另一个程序打开） | 关闭正在使用这个文件的程序，再运行同一个命令；你的旧文件保留在旁边 |
 | `say_the_hand_in_folders`、`blocked_folders_invalid` | `drive-add` 需要写出提交文件夹（或用 `--no-hand-in`），每个只写一次，不能含 `/` | 按 Drive 里显示的名字写出每个学生提交作业的文件夹 |
@@ -236,7 +238,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `invalid_course_code`、`invalid_course_page_number`、`invalid_course_name`、`say_the_academic_year` | `course-add` 需要课程代码（如 `01ABCDE`）、页面编号（只有数字）、名称，以及在列表里还没有课时的学年 | 在课程页面上核对（第 3 步 *如果 school-setup 漏掉了某门课*）；加上 `--year 2026/27` |
 | `course_page_already_added` | 这个代码和页面编号已经在你的列表里 | 不用做什么 |
 | `config_missing` | CourseSync 已经有数据，但你的课程列表 `config\sources.local.json` 不见了 | 把文件放回去（旁边有旧副本 `sources.old-….local.json`）；不要新建列表 |
-| `sources_cannot_be_removed_after_the_first_run` | 你的列表已被第一次运行记录；之后来源永远不会被删除 | 要让结课的课程不再每天检查，用 `course-retire`（§6.1） |
+| `sources_cannot_be_removed_after_the_first_run` | 你的列表已被第一次运行记录；之后来源永远不会被删除 | 要让结课的课程不再每天检查，用 `course-retire`（§6.1）；要停止邮件，用 `mail-stop`（§3 b） |
 | `say_which_sources`、`unknown_source` | `source-remove` 没有指定来源，或指定的来源不在你的列表里 | 使用 `run-sources` 显示的 `source_id` |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 

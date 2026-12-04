@@ -10,6 +10,11 @@ decides whose mail is kept).
 the run procedure (docs/DAILY_RUN.md) uses it for every step. A source named explicitly with `--source` is always
 checked, retired or not. In the report, a retired source that is not due today is neither "not checked" (it never
 makes a run partial) nor "no updates" (that is earned only on a day it is checked).
+
+Stopped mail (D81): a student who doesn't want teachers' mail collected any more gives a mail source the setting
+`"stopped": "YYYY-MM-DD"` (`mail-stop`; after the first run a source can't be removed, D29). From that day the source
+is never checked: `run-sources` leaves it out of `mail`, `mail-check` skips it and refuses it by name, and the report
+says "stopped by you" (not "not checked", never "no updates"). The mail already saved stays; `mail-stop --undo` resumes.
 """
 import re
 import sqlite3
@@ -26,13 +31,32 @@ def retired_on(source):
     if value is None:
         return None
     if source.get("kind") == "polito_mail":
-        raise Rejected("retired_not_for_mail")   # mail stays active; remove the teachers from mail.local.json instead
+        raise Rejected("retired_not_for_mail")   # mail is stopped (mail-stop), not retired: there is no weekly check
+    return day_of(value, "invalid_retired_date")
+
+
+def stopped_on(source):
+    """The day a mail source stopped (D81) as a date, or None. Raises Rejected for a malformed value or another kind."""
+    value = source.get("stopped")
+    if value is None:
+        return None
+    if source.get("kind") != "polito_mail":
+        raise Rejected("stopped_only_for_mail")   # school pages and Drive folders are retired instead (course-retire)
+    return day_of(value, "invalid_stopped_date")
+
+
+def is_stopped(source, today):
+    day = stopped_on(source)
+    return day is not None and day <= today
+
+
+def day_of(value, code):
     try:
         if type(value) is not str or date.fromisoformat(value).isoformat() != value:   # only YYYY-MM-DD (not 2027-W07-6)
             raise ValueError
         return date.fromisoformat(value)
     except ValueError:
-        raise Rejected("invalid_retired_date") from None
+        raise Rejected(code) from None
 
 
 def is_retired(source, today):
@@ -42,6 +66,8 @@ def is_retired(source, today):
 
 def due(source, last_check, today):
     """Is this source checked today? `last_check` is the local date of its latest complete check before today's run, or None."""
+    if is_stopped(source, today):
+        return False   # stopped mail: never (D81)
     if not is_retired(source, today):
         return True
     return last_check is None or (today - last_check).days >= EVERY_DAYS
@@ -92,11 +118,11 @@ def last_checks(root, before=None):
 
 
 def run_sources(root, configuration_ref="config/sources.local.json", today=None):
-    """CLI entry: the sources a run checks today, by kind, and the state of every retired one."""
+    """CLI entry: the sources a run checks today, by kind, and the state of every retired or stopped one."""
     today = today or date.today()
     cfg = parse(Paths(root).input(configuration_ref).read_bytes())
     checks = last_checks(root)
-    out = {"today": today.isoformat(), "school": [], "drive": [], "mail": [], "retired": []}
+    out = {"today": today.isoformat(), "school": [], "drive": [], "mail": [], "retired": [], "stopped": []}
     for s in cfg["sources"]:
         last = checks.get(s["source_id"])
         is_due = due(s, last, today)
@@ -106,4 +132,6 @@ def run_sources(root, configuration_ref="config/sources.local.json", today=None)
             out["retired"].append({"source_id": s["source_id"], "retired": s["retired"],
                                    "last_check": last.isoformat() if last else None, "due_today": is_due,
                                    "next_check": today.isoformat() if is_due else (last + timedelta(EVERY_DAYS)).isoformat()})
+        if is_stopped(s, today):
+            out["stopped"].append({"source_id": s["source_id"], "stopped": s["stopped"]})
     return out

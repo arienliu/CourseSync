@@ -126,13 +126,18 @@ def main():
     retire.add_argument("--undo", action="store_true", help="Make the course active again")
     retire.add_argument("--date", help="The retirement day, YYYY-MM-DD (default: today)")
     retire.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
+    mstop = sub.add_parser("mail-stop", help="Stop collecting teachers' e-mail (all, or one course's); dry run unless --apply")
+    mstop.add_argument("--course", help="Only this course_id's mail (default: every course's)")
+    mstop.add_argument("--undo", action="store_true", help="Collect the mail again")
+    mstop.add_argument("--date", help="The day it stops, YYYY-MM-DD (default: today)")
+    mstop.add_argument("--apply", action="store_true", help="Make the change (default: only show it)")
     folders = sub.add_parser("drive-folders", help="List held Drive folders and decisions; with --decide, record one (a single file can be blocked too)")
     folders.add_argument("--source", required=True); folders.add_argument("--folder")
     folders.add_argument("--decide", choices=("collect", "block")); folders.add_argument("--by", choices=("user", "claude"))
     folders.add_argument("--reason")
     clean = sub.add_parser("clean-staging", help="Delete temporary download copies that are already archived; dry run unless --apply")
     clean.add_argument("--apply", action="store_true", help="Actually delete (default: only show what would be deleted)")
-    runsrc = sub.add_parser("run-sources", help="The sources a run checks today; retired courses once a week (read-only)")
+    runsrc = sub.add_parser("run-sources", help="The sources a run checks today; retired courses once a week, stopped mail never (read-only)")
     runsrc.add_argument("--config", default="config/sources.local.json")
     sub.add_parser("check-tools", help="Check that Poppler and LibreOffice are installed and found (read-only)")
     sub.add_parser("setup-check", help="Is this computer and folder ready? Problems with a reason_code and how to fix each (read-only)")
@@ -259,6 +264,9 @@ def main():
         elif args.command == "course-retire":
             from .semester import course_retire
             result = course_retire(root, args.course, undo=args.undo, day=args.date, apply=args.apply)
+        elif args.command == "mail-stop":
+            from .semester import mail_stop
+            result = mail_stop(root, args.course, undo=args.undo, day=args.date, apply=args.apply)
         elif args.command == "revise-policies":
             from .policies import revise_policies
             result = revise_policies(root, apply=args.apply)
