@@ -11,6 +11,7 @@ the run procedure (docs/DAILY_RUN.md) uses it for every step. A source named exp
 checked, retired or not. In the report, a retired source that is not due today is neither "not checked" (it never
 makes a run partial) nor "no updates" (that is earned only on a day it is checked).
 """
+import re
 import sqlite3
 from datetime import date, timedelta
 from .common import Paths, Rejected, parse, timestamp
@@ -44,6 +45,26 @@ def due(source, last_check, today):
     if not is_retired(source, today):
         return True
     return last_check is None or (today - last_check).days >= EVERY_DAYS
+
+
+# When a semester's lessons and its exam session are over (PoliTo: the winter session ends in February, the summer one
+# in July). Resits in September still come through: a retired page is checked weekly.
+SEMESTER_DONE = {1: (3, 1), 2: (8, 1)}   # semester -> (month, day) in the academic year's second calendar year
+# Only clearly semester 1 and/or 2: "1", "2", "1-2", "1, 2", "1/2", "1 e 2", "1 and 2". Nothing else is guessed at.
+PERIOD = re.compile(r"\s*([12])\s*(?:(?:-|,|/|\+|e|and)\s*([12])\s*)?", re.IGNORECASE)
+
+
+def finished_on(source):
+    """The day a school page's course is over, from `teaching_period` (the portal's `teachingPeriod`, kept by
+    school-setup) and `academic_year`; None when either is missing or not clearly semester 1 and/or 2."""
+    period, year = source.get("teaching_period"), source.get("academic_year")
+    if source.get("kind") != "polito_course" or type(period) is not str or type(year) is not str:
+        return None
+    match = PERIOD.fullmatch(period)
+    if not re.fullmatch(r"\d{4}/\d{2}", year) or not match:
+        return None   # a format we have not seen: no guess (the spec only says "the semester(s)")
+    month, day = SEMESTER_DONE[max(int(x) for x in match.groups() if x)]
+    return date(int(year[:4]) + 1, month, day)
 
 
 def local_day(value):

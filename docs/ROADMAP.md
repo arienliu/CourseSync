@@ -19,7 +19,7 @@ The project is built in small milestones. Each ends with something that really w
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 | M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
-| M10 | A new semester: add the new courses, retire the finished ones | 🟡 Steps 1–2 done 2026-12-04 (retired pages checked weekly, `run-sources`, D72; `course-retire`, `--accept-proposal`, D73); step 3 (teaching period) next |
+| M10 | A new semester: add the new courses, retire the finished ones | 🟡 Steps 1–3 done 2026-12-04 (retired pages checked weekly, `run-sources`, D72; `course-retire`, `--accept-proposal`, D73; retire suggestion, D74); step 4 (year rehearsal, guide) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -243,7 +243,7 @@ Why: today a source can never be removed, and every run checks every course page
 2. **Two commands for the user's two wishes.** ✅ 2026-12-04 (D73, `semester.py`, `tests/test_semester.py`).
    - `course-retire --course <id>` (and `--undo`) writes the new config through `config-update`, keeping the old file next to it.
    - `config-update --accept-proposal` takes `school-setup`'s proposed course list and teacher list. It shows what is added, makes them the config, and keeps the old files. Nothing is ever removed.
-3. **The semester is known.** `school-setup` keeps each course's teaching period from the portal's course list (`teachingPeriod`), if the portal gives it. When a course's period and its exam session are over, the report suggests retiring it, but never retires it by itself (decision R2).
+3. **The semester is known.** ✅ 2026-12-04 (D74; the value's format is not documented, so only clear `1`/`2` values give a suggestion). `school-setup` keeps each course's teaching period from the portal's course list (`teachingPeriod`), if the portal gives it. When a course's period and its exam session are over, the report suggests retiring it, but never retires it by itself (decision R2).
 4. **A rehearsal on synthetic data.** One test runs a whole year: first-semester courses, then the second semester added from a proposal, then the first retired, a week of runs and the report. The guide gets a short section "A new semester" (both languages), plus DAILY_RUN and a decision record.
 
 **Decisions needed:**

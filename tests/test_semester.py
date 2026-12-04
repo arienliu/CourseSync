@@ -148,6 +148,16 @@ class SemesterCase(unittest.TestCase):
         self.assertEqual(self.accept(apply=True)["reason"], "nothing_new")   # again: nothing to add
         self.assertTrue((self.root / "config/sources.proposed-2.local.json").is_file())   # proposals are left as they are
 
+    def test_accept_teaching_periods(self):
+        def periods(cfg):
+            cfg["sources"][0]["teaching_period"] = "1"
+            cfg["sources"][1].update(teaching_period="2", teaching_assignment_id="999")   # another page now: not taken
+        self.write_proposal("sources.proposed.local.json", periods)
+        out = self.accept(apply=True)
+        self.assertEqual(out["periods_added"], [self.cfg()["sources"][0]["source_id"]]); self.assertTrue(out["applied"])
+        self.assertEqual([s.get("teaching_period") for s in self.cfg()["sources"][:2]], ["1", None])
+        self.assertEqual(self.accept()["reason"], "nothing_new")
+
     def test_a_refused_proposal_writes_no_teachers(self):
         def bad(cfg):
             drive = copy.deepcopy(cfg["sources"][-1]); drive.update(source_id="drive_new", folder_id="new_root")

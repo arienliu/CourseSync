@@ -89,10 +89,16 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
             for c in new["courses"]:
                 if c["course_id"] not in courses:
                     cfg["courses"].append(c); out["courses_added"].append(c["course_id"])
+            current = {s["source_id"]: s for s in cfg["sources"]}
             for s in new["sources"]:
                 if s["source_id"] not in sources:
                     cfg["sources"].append(s); out["sources_added"].append(s["source_id"])
-            if out["sources_added"] or out["courses_added"]:
+                    continue
+                # M10: the one setting a proposal may add to a page already in the config, when it has none yet.
+                same = current[s["source_id"]]
+                if s.get("teaching_period") and "teaching_period" not in same and same.get("kind") == "polito_course"                         and all(same.get(k) == s.get(k) for k in ("course_code", "teaching_assignment_id", "academic_year")):
+                    same["teaching_period"] = s["teaching_period"]; out.setdefault("periods_added", []).append(s["source_id"])
+            if out["sources_added"] or out["courses_added"] or out.get("periods_added"):
                 # Checks the whole new config and refuses any clash before anything is written, teachers included.
                 plan = change_config(ledger, config, encode(cfg), sha(raw), apply)
                 out.update(applied=plan["applied"], plan=plan)
@@ -118,6 +124,6 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
                         raise Rejected("config_added_but_teacher_list_not_written", type(error).__name__) from error
                     raise
                 out["applied"] = True
-    if not (out["sources_added"] or out["courses_added"] or out["teachers_added"]):
+    if not (out["sources_added"] or out["courses_added"] or out["teachers_added"] or out.get("periods_added")):
         out["reason"] = "nothing_new"
     return out

@@ -143,6 +143,35 @@ class SetupCase(unittest.TestCase):
         self.assertIn("config-update --accept-proposal", result["next"][0])   # M10: the proposal is added by one command
         self.assertEqual(self.run_setup(portal)["written"]["sources"], "config/sources.proposed-2.local.json")   # a new name, never a replacement
 
+    def test_teaching_periods_are_kept_and_filled_in(self):
+        # M10: the course list's teachingPeriod goes into new pages, and into pages already in the config (a proposal).
+        self.run_setup(made_up_portal())
+        before = (self.root / "config/sources.local.json").read_bytes()
+        self.assertFalse(any("teaching_period" in s for s in json.loads(before)["sources"]))   # this portal had none
+        portal = made_up_portal()
+        portal.rows[0]["teachingPeriod"] = "1"
+        portal.rows[1]["modules"][1]["teachingPeriod"] = 2   # only this module says it: only its page gets it
+        portal.rows[2]["teachingPeriod"] = "x" * 21           # too long to be a period: left out
+        result = self.run_setup(portal)
+        self.assertEqual(result["added"], [])
+        self.assertEqual(result["written"]["sources"], "config/sources.proposed.local.json")
+        self.assertEqual((self.root / "config/sources.local.json").read_bytes(), before)
+        proposed = {s["course_code"] + "/" + s["teaching_assignment_id"]: s.get("teaching_period")
+                    for s in self.read("config/sources.proposed.local.json")["sources"] if s["kind"] == "polito_course"}
+        self.assertEqual(proposed, {"01ABCDE/111": "1", "02FGHIJ/221": None, "02FGHIJ/222": "2", "03KLMNO/333": None})
+        self.assertEqual(len(result["periods_added"]), 2)
+
+    def test_module_periods_stay_per_page(self):
+        portal = made_up_portal()
+        portal.rows[1]["teachingPeriod"] = "1-2"               # the course row: all year
+        portal.rows[1]["modules"][0]["teachingPeriod"] = "1"   # its modules: one semester each
+        portal.rows[1]["modules"][1]["teachingPeriod"] = "2"
+        portal.rows[2]["teachingPeriod"] = "2"                 # its only page (333) is reached through a link: the row's value
+        self.run_setup(portal)
+        periods = {s["teaching_assignment_id"]: s.get("teaching_period")
+                   for s in self.read("config/sources.local.json")["sources"] if s["kind"] == "polito_course"}
+        self.assertEqual(periods, {"111": None, "221": "1", "222": "2", "333": "2"})
+
     def test_module_added_later_joins_its_parent(self):
         portal = made_up_portal()
         del portal.pages[("02FGHIJ", "222")]

@@ -35,6 +35,19 @@ class RuleCase(unittest.TestCase):
         self.assertTrue(retired.due(s, date(2027, 2, 20), date(2027, 2, 27)))           # 7 calendar days, whatever the hour
 
 
+    def test_when_a_course_is_over(self):
+        page = {"kind": "polito_course", "academic_year": "2026/27"}
+        cases = {"1": date(2027, 3, 1), "2": date(2027, 8, 1), "1-2": date(2027, 8, 1), " 2 ": date(2027, 8, 1),
+                 "1 e 2": date(2027, 8, 1), "1/2": date(2027, 8, 1), "2, 1": date(2027, 8, 1),
+                 "Annual": None, "3": None, "10": None, "": None, "12": None, "Semestre 1 anno 2": None, "1° periodo": None}
+        for period, over in cases.items():
+            self.assertEqual(retired.finished_on({**page, "teaching_period": period}), over, period)
+        self.assertIsNone(retired.finished_on(page))                                                # not known
+        self.assertIsNone(retired.finished_on({**page, "teaching_period": 1}))                      # not text
+        self.assertIsNone(retired.finished_on({**page, "teaching_period": "1", "academic_year": "2026"}))
+        self.assertIsNone(retired.finished_on({**page, "teaching_period": "1", "kind": "google_drive_folder"}))
+
+
 class LedgerCase(unittest.TestCase):
     """With a real ledger: run-sources, config validation and the report's fields."""
 
@@ -130,6 +143,13 @@ class LedgerCase(unittest.TestCase):
         out = status(date(2026, 10, 25), "2026-10-25T07:00:00.000Z")
         self.assertEqual((out["retired"], out["due_today"], out["checked_in_this_run"]), ("2026-10-01", False, False))
         self.assertFalse(out["no_updates_earned"])
+        self.assertIsNone(out["retire_suggestion"])   # already retired: nothing to suggest
+        active = {**conf, "academic_year": "2026/27", "teaching_period": "1"}; del active["retired"]
+        suggest = lambda today: report.source_status(db, school, None, None, configured=active, today=today)["retire_suggestion"]
+        self.assertIsNone(suggest(date(2027, 2, 28)))   # the winter exam session is not over yet
+        self.assertEqual(suggest(date(2027, 3, 1)), {"course_id": school["course_id"], "over_since": "2027-03-01"})
+        self.assertIsNone(report.source_status(db, school, None, None, configured={**active, "retired": "2027-06-01"},
+                                                today=date(2027, 3, 1))["retire_suggestion"])   # retiring already planned
         # Checked in this run on its weekly day: a week-old complete check came before this run, so the page was due
         # (the check before this run decides, not today's), and it can earn "no updates".
         db.execute("""INSERT INTO source_checks SELECT 'CHK_OLD', source_id, run_id, scope_revision, '2026-10-12T10:00:00.000Z',

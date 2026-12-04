@@ -41,6 +41,9 @@ def source_status(db, source, run_started, since, table=None, configured=None, t
                         (source["source_id"],) + ((run_started,) if run_started else ())).fetchone()[0]
     out["retired"] = configured.get("retired") if retired.is_retired(configured, today) else None
     out["due_today"] = retired.due(configured, retired.local_day(before), today)
+    # M10, R2: a course whose semester and exam session are over is suggested for retiring (never retired by itself).
+    over = None if out["retired"] or configured.get("retired") else retired.finished_on(configured)
+    out["retire_suggestion"] = {"course_id": source["course_id"], "over_since": over.isoformat()} if over and over <= today else None
     due_ok = False
     if check:
         gaps = sorted({g[0] for g in db.execute("SELECT code FROM check_gaps WHERE check_id=? AND resolved=0", (check["check_id"],))})

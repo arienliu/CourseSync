@@ -67,13 +67,50 @@ def course_list(raw):
         modules = row.get("modules") or []
         if not isinstance(modules, list) or not all(isinstance(m, dict) for m in modules):
             raise Rejected(LAYOUT, "modules is not a list of courses")
-        entry = found.setdefault(code, {"code": code, "name": " ".join(row["name"].split()), "numbers": set(), "has_modules": False})
+        entry = found.setdefault(code, {"code": code, "name": " ".join(row["name"].split()), "numbers": set(), "has_modules": False,
+                                        "periods": {}})
+        # M10: the semester(s) of each page, kept as the portal writes it (its format is not documented;
+        # retired.finished_on reads it). A module's own value wins over its course row's; values that disagree give none.
+        row_value = period(row)
+        own = {number: row_value for number in page_numbers(row)}
+        clash = object()
+        from_modules = {}
+        for module in modules:
+            for number in page_numbers(module):
+                value = period(module)
+                from_modules[number] = value if from_modules.get(number, value) == value else clash
+        for number, value in from_modules.items():
+            own[number] = None if value is clash else value if value is not None else own.get(number)
+        for number, value in own.items():   # the same code on two rows: they must agree
+            entry["periods"][number] = value if entry["periods"].get(number, value) == value else None
+        entry["row_period"] = period(row) if entry.get("row_period", period(row)) == period(row) else None
         # A course with modules (like Studio C) lists them in `modules`, each with its own page number; their pages
         # carry the course's code (SOURCES.md §2.3). `previousEditions` (other years) is never read.
         for item in [row, *modules]:
             entry["numbers"] |= page_numbers(item)
         entry["has_modules"] |= row.get("hasModules") is True or bool(modules)
     return list(found.values())
+
+
+def period(item):
+    value = item.get("teachingPeriod")
+    if not isinstance(value, (str, int)) or isinstance(value, bool):
+        return None
+    value = " ".join(str(value).split())
+    return value if 0 < len(value) <= 20 and value.isprintable() else None
+
+
+def fill_periods(cfg, found):
+    """M10: give each school page in `cfg` that has no `teaching_period` the one the course list shows. Changes `cfg`;
+    returns the source ids it changed."""
+    periods = {(p["code"], p["number"]): (p.get("teaching_period"), p["year"]) for p in found}
+    filled = []
+    for s in cfg["sources"]:
+        value, year = periods.get((s.get("course_code"), str(s.get("teaching_assignment_id"))), (None, None))
+        # Only for the same year's page: last year's period says nothing about this year's course.
+        if s.get("kind") == "polito_course" and value and year == s.get("academic_year") and "teaching_period" not in s:
+            s["teaching_period"] = value; filled.append(s["source_id"])
+    return filled
 
 
 def page_numbers(item):
@@ -152,7 +189,9 @@ def check_pages(listed, links, observe):
                     raise
                 left_out.append({"code": course["code"], "page": number, "reason": error.code})
                 continue
-            found.append({**page, "listed_name": course["name"], "has_modules": course["has_modules"]})
+            # A page reached only through a link: its course row's own value, if the row has one.
+            value = course["periods"][number] if number in course["periods"] else course.get("row_period")
+            found.append({**page, "listed_name": course["name"], "has_modules": course["has_modules"], "teaching_period": value})
     # The year: the course list's own pages show this year. A page reached only through a link must show the same
     # year (a link can lead to last year's page of the same course); with no own page, the most common year counts.
     years = [p["year"] for p in found if (p["code"], p["number"]) in own] or [p["year"] for p in found]
@@ -246,7 +285,8 @@ def propose(found, existing, template, with_mail=True):
             "course_code": page["code"], "course_name": name, "academic_year": page["year"],
             "course_entry_url": PORTAL + "sviluppo.chiama_materia?" + urlencode({"incarico": page["number"]}),
             "teaching_assignment_id": page["number"], "sections": ["news", "material"],
-            "course_mapping_status": "confirmed_by_school_setup"})
+            "course_mapping_status": "confirmed_by_school_setup",
+            **({"teaching_period": page["teaching_period"]} if page.get("teaching_period") else {})})
         add_mail(cid, year_tag)
         added.append({"course_id": cid, "source_id": sid, "code": page["code"], "page": page["number"], "name": name,
                       "letters": page["letters"], "year": page["year"], "teachers": page["teachers"]})
@@ -345,6 +385,10 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
     mail, check = propose_mail(added, existing_mail, mail_template, today or date.today().isoformat())
     if mail is None and existing_mail is None and cfg is not None:
         cfg, added, already = propose(found, existing, template, with_mail=False)   # no teacher list: no mail sources
+    # Pages already in the config get their teaching period too (M10), so the report can suggest retiring them.
+    filled = fill_periods(cfg if cfg is not None else (base := copy.deepcopy(existing or {"sources": []})), found)
+    if cfg is None and filled:
+        cfg = base
     written = {"sources": None, "mail": None}
     if cfg is not None:
         Ledger.check_config_shape(shape, cfg)   # the shape every run requires
@@ -352,6 +396,9 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
     if mail is not None:
         written["mail"] = write_new(paths, names(None if existing_mail is not None else mail_config, MAIL_PROPOSED), mail)
     steps = []
+    if filled and existing is not None:
+        steps.append("the proposal also adds each course's teaching period (teaching_period), so the report can suggest "
+                     "retiring a course once it is over")
     if written["sources"] and existing is not None:
         steps.append("config-update --accept-proposal (dry run) shows the new courses and teachers; add them with --accept-proposal --apply")
     elif written["mail"] and existing_mail is not None:
@@ -360,7 +407,7 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
         steps.append("check each course's section letters and teachers; add co-lecturers and the studio's Drive folder by hand")
     return {"courses_listed": [{"code": c["code"], "name": c["name"]} for c in listed],
             "added": added, "already_in_config": [{"code": p["code"], "page": p["number"]} for p in already],
-            "left_out": left_out, "names_to_check": check, "written": written, "next": steps}
+            "left_out": left_out, "names_to_check": check, "periods_added": filled, "written": written, "next": steps}
 
 
 # ---------- the real school window ----------
