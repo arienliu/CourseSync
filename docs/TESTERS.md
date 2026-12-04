@@ -8,7 +8,7 @@ Thank you for trying CourseSync. You are one of its first users from outside the
 2. **Report every stop and every confusing sentence**, in one of two ways (you choose):
    - a GitHub issue with the **Test report** template ([new issue](https://github.com/arienliu/CourseSync/issues/new/choose)). It is public and shows your GitHub name;
    - or a private message to the person who invited you, with the same content (the template's headings are a good checklist).
-3. **Each report has**: the guide step, the command, the `reason_code` it printed, and the output of:
+3. **Each report has**: the guide step, the command, the `reason_code` it printed (first look it up in the guide's [§11](GETTING_STARTED.md#11-when-a-command-stops): many codes say what to do), and the output of:
 
    ```powershell
    .\.venv\Scripts\python.exe scripts/coursesync.py support-info

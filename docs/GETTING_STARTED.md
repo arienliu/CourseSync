@@ -47,7 +47,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Do **not** run `playwright install`: CourseSync uses the Chrome you already have.
+It ends with `Successfully installed …`. A red notice that "a new release of pip is available" is harmless; you don't need to update pip. Do **not** run `playwright install`: CourseSync uses the Chrome you already have.
 
 Install the two free tools CourseSync uses to open course files: **Poppler** (counts the pages of PDFs) and **LibreOffice** (converts Word and PowerPoint files). `winget` is Windows' own installer; answer `Y` if it asks you to accept the source's terms.
 
@@ -177,5 +177,24 @@ Problems or ideas: open an issue on [GitHub](https://github.com/arienliu/CourseS
 ```
 
 Never paste course material, e-mails, cookies or personal data. If you are testing CourseSync for the author, see [TESTERS.md](TESTERS.md).
+
+## 11. When a command stops
+
+A command that cannot go on prints a `reason_code` (often with `"ok": false`). The codes you are most likely to meet while setting up:
+
+| `reason_code` | What it means | What to do |
+| --- | --- | --- |
+| `reparse_path`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, a Desktop or Documents moved to OneDrive) or its path is too long | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
+| `playwright_not_installed` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
+| `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window |
+| `school_chrome_launch_failed` | Chrome could not be started | Install Google Chrome in the normal way, close any CourseSync Chrome window that is still open, and try again |
+| `school_profile_busy` | Another CourseSync command (or a scheduled run) is using the school window | Wait until it has finished, then try again |
+| `school_login_timeout`, `school_login_cancelled` | You did not finish signing in within 10 minutes, or the window was closed | Run the command again and sign in |
+| `visible_school_login_required`, `school_needs_relogin` | The remembered sign-in has expired | Run `school-login` again (step 4) |
+| `school_request_failed`, `school_navigation_failed`, `school_http_5…` | The portal did not answer | Try again later; PoliTo's portal is sometimes down at night |
+| `school_identity_layout_unknown`, `school_year_not_shown`, `school_navigation_layout_unknown`, `school_news_layout_unknown`, `page_number_not_confirmed` | A portal page looks different from what CourseSync knows (another layout or language) | Please report it (§10): this is exactly what we need to learn. Don't work around it |
+| `config_has_placeholders`, `source_identity_mismatch` | Your course list is not finished, or a page number is wrong | See step 3 |
+| `run_already_active` | A run that was cut off is still marked as running | Tell Claude the old run is gone (§8) |
+| `storage_or_contract_error`, anything else | Something unexpected | Report it with `support-info` (§10) |
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).

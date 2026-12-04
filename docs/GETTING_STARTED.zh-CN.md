@@ -47,7 +47,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-**不要**运行 `playwright install`：CourseSync 用的是你电脑上已经装好的 Chrome。
+最后会显示 `Successfully installed …`。如果出现红色提示 “a new release of pip is available”，可以忽略，不需要升级 pip。**不要**运行 `playwright install`：CourseSync 用的是你电脑上已经装好的 Chrome。
 
 安装 CourseSync 打开课程文件要用的两个免费工具：**Poppler**（统计 PDF 的页数）和 **LibreOffice**（转换 Word 和 PowerPoint 文件）。`winget` 是 Windows 自带的安装工具；如果它要求你接受来源条款，输入 `Y`。
 
@@ -177,5 +177,24 @@ git pull
 ```
 
 永远不要贴课程资料、邮件、cookie 或个人信息。如果你是在帮作者测试 CourseSync，请看 [TESTERS.md](TESTERS.md)（英文）。
+
+## 11. 命令停下来时
+
+命令无法继续时会输出一个 `reason_code`（通常还有 `"ok": false`）。安装时最可能遇到的有：
+
+| `reason_code` | 意思 | 怎么办 |
+| --- | --- | --- |
+| `reparse_path`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive，或被移到 OneDrive 的桌面、文档），或者路径太长 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
+| `playwright_not_installed` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
+| `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口 |
+| `school_chrome_launch_failed` | Chrome 启动失败 | 用正常方式安装 Google Chrome，关掉还开着的 CourseSync Chrome 窗口，再试一次 |
+| `school_profile_busy` | 另一个 CourseSync 命令（或定时运行）正在使用学校窗口 | 等它结束后再试 |
+| `school_login_timeout`、`school_login_cancelled` | 10 分钟内没有完成登录，或者窗口被关掉了 | 重新运行命令并登录 |
+| `visible_school_login_required`、`school_needs_relogin` | 记住的登录已经过期 | 重新运行 `school-login`（第 4 步） |
+| `school_request_failed`、`school_navigation_failed`、`school_http_5…` | 门户没有响应 | 稍后再试；PoliTo 门户夜里有时会停机 |
+| `school_identity_layout_unknown`、`school_year_not_shown`、`school_navigation_layout_unknown`、`school_news_layout_unknown`、`page_number_not_confirmed` | 门户页面和 CourseSync 认识的样子不一样（别的布局或语言） | 请报告（§10）：这正是我们需要知道的。不要绕过它 |
+| `config_has_placeholders`、`source_identity_mismatch` | 课程列表还没填完，或者某个页面编号不对 | 见第 3 步 |
+| `run_already_active` | 一次被中断的运行仍被标记为正在运行 | 告诉 Claude 旧的那次已经不在了（§8） |
+| `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。
