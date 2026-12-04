@@ -152,6 +152,8 @@ When a semester ends (February, and again in summer) you do two things, by askin
 
 The report gives a retired course one short line on the days it is not checked (*"retired — checked weekly, last checked …"*); that never counts as a problem.
 
+**On the day, in this order.** First add the new courses: that is also when each course page's semester becomes known, so the report can suggest which courses are over (without it, nothing is suggested). Then retire. A year-long course, such as a studio, has no single semester and is never suggested in February: retire it yourself once its exams are over. If you no longer need a finished course's teachers' e-mail, *"stop <course>'s mail"* runs `mail-stop --course <id>` (§3 b); otherwise it keeps coming. (Rehearsed on a copy of a real setup on 2026-12-04: adding, retiring, a studio with its modules and Drive folder, undo; nothing was deleted.)
+
 ## 7. Browse it (optional)
 
 - `data\reports\LATEST.md` is the newest report.
