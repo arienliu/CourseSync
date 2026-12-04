@@ -20,7 +20,7 @@ The project is built in small milestones. Each ends with something that really w
 | M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
 | M10 | A new semester: add the new courses, retire the finished ones | ✅ Done 2026-12-04 on synthetic data: retired courses checked weekly (`run-sources`, D72), `course-retire` and `config-update --accept-proposal` (D73), the report's retire suggestion (D74), a year rehearsal test, guide §6.1. Not yet tried on the real portal at a semester change |
-| M11 | No hand-editing: the Drive folder and teachers by command | 🟡 Steps 1–2 done 2026-12-04 (`drive-add`, `teacher-add`, `teacher-remove`, D76); step 3 (co-lecturers from the course guide) next |
+| M11 | No hand-editing: the Drive folder and teachers by command | 🟡 Steps 1–2 done 2026-12-04 (`drive-add`, `teacher-add`, `teacher-remove`, D76); step 3 done (co-lecturers and tutors from the course guide, D77); step 4 (tests, guides, review) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -265,7 +265,7 @@ Why: a hand edit can drop a hand-in folder (other students' uploads would be col
 
 1. ✅ 2026-12-04 (D76) **`drive-add --link <url> --course <id> --hand-in <folder> …`** (dry run, then `--apply`). Reads the folder ID from the link, adds a Drive source with the hand-in folders blocked, through `change_config` (the old config kept). Refuses without hand-in folders unless `--no-hand-in` says there are none, and a second Drive folder for the same course.
 2. ✅ 2026-12-04 (D76; it also adds a course's missing mail source) **`teacher-add` / `teacher-remove --first --last --course`** (dry run, then `--apply`). Change `config/mail.local.json` the same safe way: names checked like `mail-check` checks them, the course must exist, the old list kept. Removing a teacher only stops future mail from being kept; saved mail stays.
-3. **Co-lecturers and tutors from the public course guide.** `school-setup` also reads each course's public guide page (`gap.pkg_guide.viewGap`) and proposes its co-lecturers and tutors in the teacher-list proposal. Starts with one read-only look at that public page with the user.
+3. ✅ 2026-12-04 (D77; all sections, as the author's own list) **Co-lecturers and tutors from the public course guide.** `school-setup` also reads each course's public guide page (`gap.pkg_guide.viewGap`) and proposes its co-lecturers and tutors in the teacher-list proposal. Starts with one read-only look at that public page with the user.
 4. **Tests, both guides, review.** The guide's "By hand" steps become the commands.
 
 **Done when:** on synthetic data a student can add a Drive folder and change the teacher list with commands only; every change is checked, shown first, and keeps the old file; the author's config works unchanged.

@@ -6,7 +6,9 @@ The user signs in in one visible window of the dedicated school profile (like sc
 2. Every possible course-page number (the list's `id` and `url`, and the course-page links on the student page)
    is opened in the same window and checked like a normal run checks it: course code, year, and the page's own
    `to_inc`. A number is never guessed, only confirmed by its page; anything else is left out and listed.
-3. A proposed config and teacher list are written as NEW files. Nothing is overwritten, no source is removed,
+3. Each course's public guide (gap.pkg_guide.viewGap, no personal data) is read in the same window for its lecturers,
+   co-lecturers and tutors (M11 step 3, D77); they go into the proposed teacher list.
+4. A proposed config and teacher list are written as NEW files. Nothing is overwritten, no source is removed,
    nothing is written to the ledger. `config-update` shows the proposed config as a plan to accept.
 See docs/SOURCES.md §2.3 for what the portal shows.
 """
@@ -43,6 +45,14 @@ PAGE_JS = """() => ({
  teachers: [...new Set([...document.querySelectorAll('a[href*="scheda_pers"]')].map(a => a.innerText.replace(/\\s+/g,' ').trim()).filter(Boolean))]
 })"""
 LINKS_JS = """() => [...document.querySelectorAll('a[href*="chiama_materia"]')].map(a => a.href)"""
+# The public course guide (M11 step 3, seen 2026-12-04): its code(s) and year in `p.policorpo`, the lecturers in a
+# table, the co-lecturers and tutors in a hidden table inside #collabCompleti; each name links to scheda_pers.
+GUIDE = PORTAL + "gap.pkg_guide.viewGap?"
+GUIDE_JS = """() => ({
+ lines: [...document.querySelectorAll('p.policorpo')].map(p => p.innerText),
+ people: [...document.querySelectorAll('table a[href*="scheda_pers"]')].map(a => ({
+   name: a.innerText.replace(/\\s+/g,' ').trim(), co: !!a.closest('#collabCompleti')}))
+})"""
 
 
 # ---------- reading what the portal shows (pure, tested with made-up pages) ----------
@@ -250,6 +260,69 @@ def split_name(full):
     return " ".join(words[:-1]), words[-1] if words else "", len(words) == 2
 
 
+def split_guide_name(full):
+    """The course guide shows 'Last First' -> (first, last, sure). With 3+ words the split is a guess: checked by the user."""
+    words = full.split()
+    # A surname particle stays with the surname ('De Rosa Maria', 'D' Amico Marco'): alone, 'de' or 'd' would be found
+    # in almost any sender's name by mail-check. Only with 3+ words: 'Li Xiang' is a surname and a first name.
+    cut = 2 if len(words) >= 3 and letters(words[0]) in PARTICLES else 1
+    return " ".join(words[cut:]), " ".join(words[:cut]), len(words) == 2
+
+
+PARTICLES = {"d", "da", "dal", "dall", "dalla", "de", "dei", "degli", "del", "dell", "della", "delle", "dello", "di",
+             "der", "la", "le", "lo", "van", "von"}
+
+
+def listed_as(teacher, full):
+    """Is `full` (in any order) this list entry? Like mail-check: every word of the last name and the first name's
+    first word must be words of it, so 'Spano' Antonia Teresa' is the entry first 'Antonia', last 'Spano'."""
+    words = {letters(w) for w in full.split()}
+    first = (teacher.get("first") or "").split()
+    need = {letters(w) for w in (teacher.get("last") or "").split()} | ({letters(first[0])} if first else set())
+    return bool(first) and "" not in need and need <= words
+
+
+def guide_people(code, year, observed):
+    """Everyone the course guide lists (all sections: a tutor of another section never writes to you, a missed one
+    would be lost). The page must name this code and year, or nothing from it is used."""
+    lines = [" ".join(str(x).split()) for x in observed.get("lines", [])]
+    if code not in {c.strip() for line in lines for c in line.split(",")} or f"A.A. {year}" not in lines:
+        raise Rejected("course_guide_not_confirmed")
+    people, seen = [], set()
+    for p in observed.get("people", []):
+        name = " ".join(str(p.get("name", "")).split())
+        if len(letters(name)) >= 4 and name not in seen:
+            seen.add(name); people.append({"name": name, "co": bool(p.get("co"))})
+    return people
+
+
+def guide_extras(found, cfg, guide, notes):
+    """The guide's people for each course code whose course keeps teachers' mail (it has a mail source). A course with
+    modules gets them on its parent course (the guide doesn't say which module a co-lecturer teaches)."""
+    extra = []
+    if cfg is None:
+        return extra
+    parents = {c["course_id"]: c.get("parent_course_id") for c in cfg["courses"]}
+    mailed = {s["course_id"] for s in cfg["sources"] if s.get("kind") == "polito_mail"}
+    for code in sorted({p["code"] for p in found}):
+        year = next(p["year"] for p in found if p["code"] == code)
+        ids = {s["course_id"] for s in cfg["sources"] if s.get("kind") == "polito_course" and s.get("course_code") == code}
+        up = {parents.get(i) for i in ids}
+        target = next(iter(ids)) if len(ids) == 1 else (next(iter(up)) if len(up) == 1 and None not in up else None)
+        if target is None or target not in mailed:
+            notes.append({"code": code, "reason": "course_guide_course_unclear" if target is None else "course_has_no_mail_source"})
+            continue
+        try:
+            people = guide_people(code, year, guide(code, year))
+        except Rejected as error:
+            if error.code == RELOGIN:
+                raise
+            notes.append({"code": code, "reason": error.code})
+            continue
+        extra += [{**p, "course_id": target, "family": ids | {target}, "code": code, "year": year} for p in people]
+    return extra
+
+
 def propose(found, existing, template, with_mail=True):
     """The config with every confirmed page that it does not have yet. Returns (config or None, added, already).
     Mail sources are added only when there will be a teacher list for them (`with_mail`)."""
@@ -321,8 +394,9 @@ def propose(found, existing, template, with_mail=True):
     return cfg, added, already
 
 
-def propose_mail(added, existing, template, today):
-    """The teacher list with each new course's teachers from its course page. Returns (list or None, names to check)."""
+def propose_mail(added, existing, template, today, extra=()):
+    """The teacher list with each new course's teachers from its course page, and the course guide's people (`extra`,
+    from guide_extras) not on it yet. Returns (list or None, names to check)."""
     cfg = copy.deepcopy(existing) if existing is not None else \
         {k: v for k, v in copy.deepcopy(template).items() if k != "catch_up"} | {"collect_from": today, "teachers": []}
     known = {(letters(t.get("first", "") + t.get("last", "")), t.get("course_id")) for t in cfg["teachers"]}
@@ -337,6 +411,25 @@ def propose_mail(added, existing, template, today):
             known.add((letters(first + last), a["course_id"])); changed = True
             if not sure:
                 check.append(f"{name} ({a['course_id']}): written as first '{first}', last '{last}' — check the split")
+    for e in extra:
+        if any(t.get("course_id") in e["family"] and listed_as(t, e["name"]) for t in cfg["teachers"]):
+            continue   # already on the list for this course (or one of its modules)
+        first, last, sure = split_guide_name(e["name"])
+        if len(letters(first)) < 2 or len(letters(last)) < 2:
+            check.append(f"{e['name']} ({e['course_id']}): not added, the name can't be split into a first and a last "
+                         "name; add them with teacher-add if you want their mail")
+            continue
+        elsewhere = [t["course_id"] for t in cfg["teachers"] if listed_as(t, e["name"])]
+        if elsewhere:   # mail-check files a teacher's mail under their first entry on the list
+            check.append(f"{e['name']}: on the list for {', '.join(sorted(set(elsewhere)))} and now {e['course_id']}; "
+                         f"their mail is filed under {elsewhere[0]}, their first entry")
+        role = "co-lecturer or tutor" if e["co"] else "lecturer"
+        cfg["teachers"].append({"first": first, "last": last, "course_id": e["course_id"],
+                                "basis": f"school-setup: {role} in the public course guide ({e['code']}, {e['year']})"})
+        changed = True
+        if not sure:
+            check.append(f"{e['name']} ({e['course_id']}): written as first '{first}', last '{last}' — check the split "
+                         "(the guide shows the last name first)")
     return (cfg if changed else None), check
 
 
@@ -382,7 +475,9 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
     listed = course_list(portal.sign_in(timeout))   # the raw response is not kept
     found, left_out = check_pages(listed, page_links(portal.links()), portal.observe)
     cfg, added, already = propose(found, existing, template)
-    mail, check = propose_mail(added, existing_mail, mail_template, today or date.today().isoformat())
+    guide_notes = []   # M11 step 3: co-lecturers and tutors from each course's public guide
+    extra = guide_extras(found, cfg if cfg is not None else existing, portal.guide, guide_notes)
+    mail, check = propose_mail(added, existing_mail, mail_template, today or date.today().isoformat(), extra)
     if mail is None and existing_mail is None and cfg is not None:
         cfg, added, already = propose(found, existing, template, with_mail=False)   # no teacher list: no mail sources
     # Pages already in the config get their teaching period too (M10), so the report can suggest retiring them.
@@ -404,10 +499,17 @@ def plan_setup(root, portal, *, config=CONFIG, mail_config=MAIL_CONFIG, timeout=
     elif written["mail"] and existing_mail is not None:
         steps.append("config-update --accept-proposal (dry run) shows the new teachers; add them with --accept-proposal --apply")
     if added:
-        steps.append("check each course's section letters and teachers; add co-lecturers and the studio's Drive folder by hand")
+        steps.append("check each course's section letters and teachers; add the studio's Drive folder with drive-add")
+    if check or guide_notes:
+        steps.append("fix a wrongly split name, or add a teacher the guide didn't list, with teacher-remove / teacher-add "
+                     "(once the teacher list is in config/mail.local.json: after accepting a proposal, if one was written)")
+    from_guide = [t for t in (mail or {}).get("teachers", []) if "public course guide" in str(t.get("basis", ""))
+                  and t not in (existing_mail or {}).get("teachers", [])]
     return {"courses_listed": [{"code": c["code"], "name": c["name"]} for c in listed],
             "added": added, "already_in_config": [{"code": p["code"], "page": p["number"]} for p in already],
-            "left_out": left_out, "names_to_check": check, "periods_added": filled, "written": written, "next": steps}
+            "left_out": left_out, "names_to_check": check, "periods_added": filled,
+            "course_guide": {"people_listed": len(extra), "teachers_proposed": len(from_guide), "not_read": guide_notes},
+            "written": written, "next": steps}
 
 
 # ---------- the real school window ----------
@@ -470,6 +572,16 @@ class Portal:
             return b.page.evaluate(PAGE_JS)
         except b.browser_error:
             raise Rejected("school_identity_layout_unknown") from None
+
+    def guide(self, code, year):
+        """The course's public guide page for this academic year ('2026/27' -> p_a_acc=2027), read-only."""
+        b = self.browser
+        b._goto(GUIDE + urlencode({"p_cod_ins": code, "p_a_acc": int(year[:4]) + 1}))
+        try:
+            b.page.locator("p.policorpo").first.wait_for(state="attached", timeout=15000)
+            return b.page.evaluate(GUIDE_JS)
+        except b.browser_error:
+            raise Rejected("course_guide_layout_unknown") from None
 
 
 def school_setup(root, config=CONFIG, mail_config=MAIL_CONFIG, timeout=600):
