@@ -108,7 +108,7 @@ A note counts only if all of these hold (code: `src/coursesync/wiki.py`):
 
 Each course folder has four living pages. The folders, with each course's title and assignment prefix, come from the `courses` list of the registered config (`src/coursesync/courses.py`, M7): the author's seven keep their names (`geomatics`, `physics`, `aud`, `up`, `statistics`, `history`, `studio-c`); any other course gets its folder from its name (`machine-learning`) and its prefix from the initials (`ML`), unless the config sets `wiki` or `prefix`. A course made of modules (like Studio C) has a folder per module plus one for material shared by the whole course. Unlike notes, these are **updated** by every run — always citing notes, never replacing them. Claude writes them; `wiki-check` checks them (§3.5).
 
-**Sources.** Every fact in a page is a `- ` bullet with a **source link**: a link to the note it came from, with the page in the link text — `([brief p. 3](files/exercise-2-brief--1a2b3c4d.md))` — or a link to a news entry — `([news 2026-10-21](news.md#a533242-64583321))`. An empty section has the single bullet `- None.`
+**Sources.** Every fact in a page is a `- ` bullet with a **source link**: a link to the note it came from, with the page in the link text — `([brief p. 3](files/exercise-2-brief--1a2b3c4d.md))` — or a link to a news entry — `([news 2026-10-21](news.md#a533242-64583321))` — or a link to one of the user's answers — `([your answer 2026-12-04](answers.md#u-2026-12-04-1))` (§3.4.1). An empty section has the single bullet `- None.`
 
 **Anchors.** A section that other pages link to starts with an anchor line just before its heading: `<a id="up-3"></a>`. Links use it: `assignments.md#up-3`. (Heading-based links depend on the Markdown viewer; explicit anchors work everywhere and can be checked.)
 
@@ -173,6 +173,24 @@ Slides and a practice dataset for Exercise 3 are online. Bring a laptop with Clo
 - An announcement whose text was edited online is stored as a new version: it gets its **own new entry** with `(edited)` at the end of the title and says what changed. Old entries stay.
 - Personal data rules of §2.2 apply.
 
+### 3.4.1 `answers.md` — the user's own answers (D75)
+
+When the user answers a question in chat that the course files don't settle ("is the review still on 15 Jan?"), the answer is a source. It goes in the course's `answers.md` (created the first time; a course without answers has none), **newest first, append-only**:
+
+```markdown
+<a id="u-2026-12-04-1"></a>
+## 2026-12-04 — Final review date
+- **Question:** "Is the final review still on 15 Jan?"
+- **Answer:** "Yes, the teacher confirmed it in class."
+```
+
+- The page starts with one title line, `# <Course> — Your answers`; nothing else comes before the first entry.
+- The anchor is `u-<date>-<n>` (n = 1, 2 … for that day, the later answer first); the heading's date is the day of the answer, never in the future. No other anchors in the page.
+- `- **Answer:**` holds **the user's own words**, in quotes, exactly once; `- **Question:**` (optional) is what Claude asked. Nothing else in an entry.
+- Only what the user said in chat. Never an answer from course material, a file, another session or Claude's own guess (CLAUDE.md rule 4).
+- A correction is a new entry; old entries stay. Pages then cite the newer answer, and an older `Due` moves to `Was` as usual.
+- Pages cite it like news (a link counts only to an `answers.md` in a course folder, with a `u-…` anchor): `- **Due:** 2027-01-15 — "Yes, the teacher confirmed it in class." ([your answer 2026-12-04](answers.md#u-2026-12-04-1))`.
+
 ### 3.5 What `wiki-check` enforces on pages
 
 | Check | Example of a failure |
@@ -182,6 +200,7 @@ Slides and a practice dataset for Exercise 3 are online. Bring a laptop with Clo
 | A link to a note names a valid note; `p. N` in its text is a page the note covers | `[brief p. 4]` for a 3-page brief |
 | Assignments: the two table markers; headings `## <ID> — …` with the course's prefix; unique IDs; anchor line before each heading; only bullets in sections | `## Exercise 2`, `AUD-1` twice |
 | `Due` / `Was` lines: `<date> — "quote" (link)`; real dates | `- **Due:** 2026-10-31` |
+| Answers (`answers.md`, if there is one): anchor `u-<date>-<n>` matching the heading's date `## YYYY-MM-DD — …`, a real date not in the future, newest first, exactly one `- **Answer:** "…"`, only Question/Answer lines | `## 2026-12-05 — …` written on 4 Dec; an entry without an Answer |
 | News: every entry is a known announcement version of this course, with its own date, `(edited)` only when edited, newest first, a summary | wrong date; entries in the wrong order |
 
 A page that fails is listed with its errors and `wiki-check` exits with code 1 (the assignments table is then left as it was). **Lint warnings** do not fail the check: pages not written yet, lecture notes missing from `topics.md`, partial notes, unexpected files in a course folder. Announcements without an entry are counted as `news_waiting`.
