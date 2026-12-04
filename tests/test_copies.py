@@ -120,6 +120,24 @@ class CopyCheckCase(unittest.TestCase):
         again = self.check(apply=True)   # it has a note now: nothing to compare, nothing written
         self.assertEqual((again["compared"], again["written"]), (0, []))
 
+    def test_a_copy_of_an_old_version_counts_in_the_reading_queue(self):
+        """Real run 2026-12-04: the Drive replaced a file already read by a near-copy. Its full note now belongs to the
+        older version; reading-queue must still accept the copy note, as wiki-check does."""
+        self.check(apply=True)
+        db = self.q.c.l.db   # the brief (and its same-bytes copy) change on the Drive: the read content becomes old (D1, D61)
+        for remote in ("brief", "copy"):
+            old = db.execute("SELECT v.* FROM resource_versions v JOIN resources r ON r.latest_saved_version_id=v.version_id WHERE r.remote_resource_id=?", (remote,)).fetchone()
+            new = test_reading.uid("V")
+            db.execute("INSERT INTO resource_versions SELECT ?, resource_id, 2, ?, original_ref, media_type, processing_policy, policy_revision,"
+                       " policy_basis, source_version_label, '2026-10-20T10:00:00.000Z' FROM resource_versions WHERE version_id=?", (new, "f" * 64, old["version_id"]))
+            db.execute("UPDATE resources SET latest_saved_version_id=? WHERE latest_saved_version_id=?", (new, old["version_id"]))
+        db.commit()
+        q = reading.reading_queue(self.root, limit=None, pages=self.q.fake_pages)
+        self.assertNotIn("Lecture1.pdf", [i["name"] for i in q["items"]], q["items"])
+        self.assertNotIn(self.sha["brief"], [i["sha256"] for i in q["items"]])   # the old version is still not reading work
+        r = wiki.wiki_check(self.root, pages=self.q.fake_pages, write=False)
+        self.assertTrue(r["ok"], r["invalid"])
+
     def test_a_course_page_cites_the_full_note_not_the_copy(self):
         self.check(apply=True)
         copy = f"files/{reading.slug('Lecture1.pdf')}--{self.sha['l1'][:8]}.md"

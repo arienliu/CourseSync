@@ -204,7 +204,8 @@ def reading_queue(root, limit=20, pages=pdf_pages):
     paths = Paths(root)
     ledger = Ledger(root)
     try:
-        contents = catalog(ledger, paths, pages, prepared)
+        # Older versions too (queue() never lists them): a copy note may link to the note of one (D82).
+        contents = catalog(ledger, paths, pages, prepared, old=True)
         folders = courses.of(ledger.db).folders
     finally:
         ledger.close()
