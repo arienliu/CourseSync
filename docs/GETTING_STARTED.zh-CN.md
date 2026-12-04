@@ -6,6 +6,8 @@
 
 **简单来说，CourseSync 能为你做什么：** 它从你的课程页面下载所有文件和公告（也可以选择包括 Studio 的 Google Drive 文件夹和老师的邮件），保留每一个版本，并让 Claude 把它们全部读完，生成课程 wiki 和一份简短报告：什么要交、什么变了、该复习什么。
 
+> **捷径：** Claude 可以和你一起完成这些步骤。在一个短路径的文件夹（比如 `D:\`）里打开 Claude Code 并发送：`请按照 https://raw.githubusercontent.com/arienliu/CourseSync/main/docs/SETUP_WITH_CLAUDE.md 帮我安装 CourseSync`（[SETUP_WITH_CLAUDE.md](SETUP_WITH_CLAUDE.md)）。
+
 ## 0. 你需要准备
 
 | 项目 | 用途 | 说明 |

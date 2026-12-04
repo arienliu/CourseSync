@@ -9,7 +9,15 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 3. 维护一个**课程 wiki**：作业及其要求、考试准备、课程主题、通知，可以浏览，也可以直接提问；
 4. 生成一份简短的英文**报告**：`data/reports/LATEST.md`。
 
-> **第一次使用？从 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) 开始**（大约 30–45 分钟，不需要会编程）。`school-setup` 会在门户上找到你的课程并写好课程列表，不用你手动填写。
+> **第一次使用？最简单的方法：让 Claude 帮你安装。** 在一个短路径的文件夹（比如 `D:\`）里打开 Claude Code（Claude 桌面应用的 **Code** 标签页，或在终端里运行 `claude`），发送这一行：
+>
+> ```text
+> 请按照 https://raw.githubusercontent.com/arienliu/CourseSync/main/docs/SETUP_WITH_CLAUDE.md 帮我安装 CourseSync
+> ```
+>
+> Claude 会完成所有安装，只在需要你的时候停下来（同意安装程序、在 Chrome 里登录 PoliTo、确认你的课程）。你用中文写，它就用中文回答。详见 [docs/SETUP_WITH_CLAUDE.md](docs/SETUP_WITH_CLAUDE.md)（英文）。
+>
+> **或者自己动手**，按照 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md)（大约 30–45 分钟，不需要会编程）。`school-setup` 会在门户上找到你的课程并写好课程列表，不用你手动填写。
 >
 > 这是一名学生为自己的课程做的工具，分享出来让其他学生也能用。它与都灵理工大学（Politecnico di Torino）**没有任何关联，也未获其认可**。如果你要运行它，请只使用你自己的账号，只收集你本来就有权查看的内容，并遵守你所在学校的 IT 和版权规定。本仓库中从不包含任何课程资料。许可证：[MIT](LICENSE)。
 
@@ -45,7 +53,8 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 
 | # | 文档 | 你会了解到 |
 | --- | --- | --- |
-| 0 | [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) | 如何安装，并为你自己的课程完成设置（有中文版） |
+| 0 | [docs/SETUP_WITH_CLAUDE.md](docs/SETUP_WITH_CLAUDE.md) | 粘贴到 Claude Code 的一行话：Claude 和你一起完成设置 |
+| 0 | [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md) | 如何安装，并为你自己的课程完成设置（手动，有中文版） |
 | 1 | [docs/VISION.md](docs/VISION.md) | 用户想要什么，一页纸说明——其他所有文档都以它为准 |
 | 2 | [docs/PRD.md](docs/PRD.md) | 带编号的需求 |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 它是如何构建的，以及为什么选用每个工具 |

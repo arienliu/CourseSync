@@ -9,7 +9,15 @@ CourseSync keeps track of your PoliTo course material, whatever you study. Each 
 3. keeps a **course wiki** (assignments and their requirements, exam preparation, lecture topics, news) that you can browse or ask questions about,
 4. writes one short English **report**: `data/reports/LATEST.md`.
 
-> **New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (about 30–45 minutes, no programming needed). `school-setup` finds your courses on the portal and writes your course list, so you don't fill it in by hand.
+> **New here? The easiest way: let Claude set it up.** Open Claude Code in a short folder such as `D:\` (the Claude desktop app's **Code** tab, or `claude` in a terminal) and send this line:
+>
+> ```text
+> Set up CourseSync for me, following https://raw.githubusercontent.com/arienliu/CourseSync/main/docs/SETUP_WITH_CLAUDE.md
+> ```
+>
+> Claude installs everything and stops when it needs you (to approve installs, sign in to PoliTo in Chrome, check your courses). See [docs/SETUP_WITH_CLAUDE.md](docs/SETUP_WITH_CLAUDE.md).
+>
+> **Or do it yourself** with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) (about 30–45 minutes, no programming needed). `school-setup` finds your courses on the portal and writes your course list, so you don't fill it in by hand.
 >
 > One student made this for their own courses and shares it so other students can use it too. It is **not affiliated with or endorsed by Politecnico di Torino**. If you run it, use only your own account, collect only what you may already see, and follow your school's IT and copyright rules. Course material is never part of this repository. License: [MIT](LICENSE).
 
@@ -43,7 +51,8 @@ New to the project (or to programming)? Read in this order:
 
 | # | Document | What you'll learn |
 | --- | --- | --- |
-| 0 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | How to install and set it up for your own courses |
+| 0 | [docs/SETUP_WITH_CLAUDE.md](docs/SETUP_WITH_CLAUDE.md) | One line to paste into Claude Code: Claude sets it up with you |
+| 0 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | How to install and set it up for your own courses, by hand |
 | 1 | [docs/VISION.md](docs/VISION.md) | What the user wants, in one page — every other doc follows it |
 | 2 | [docs/PRD.md](docs/PRD.md) | The numbered requirements |
 | 3 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built, and why each tool was chosen |

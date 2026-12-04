@@ -6,6 +6,8 @@ This guide takes you from nothing to your first CourseSync run. It is for any Po
 
 **What CourseSync does for you, in short:** it downloads every file and announcement from your course pages (and optionally a Studio Google Drive folder and your teachers' e-mails), keeps every version, and has Claude read them all to build a course wiki and a short report: what's due, what changed, what to study.
 
+> **Shortcut:** Claude can do these steps with you. Open Claude Code in a short folder such as `D:\` and send: `Set up CourseSync for me, following https://raw.githubusercontent.com/arienliu/CourseSync/main/docs/SETUP_WITH_CLAUDE.md` ([SETUP_WITH_CLAUDE.md](SETUP_WITH_CLAUDE.md)).
+
 ## 0. What you need
 
 | Thing | Why | Notes |

@@ -8,7 +8,7 @@ Claude Code reads this file at the start of every session in this folder. It app
 - **Teach while working**: explain what you are about to do and why, in plain English, before doing it. Introduce new concepts briefly (link [docs/GLOSSARY.md](docs/GLOSSARY.md) where it helps). Prefer the simple solution and say what the trade-off is.
 - Keep answers short and concrete. Ask before big or hard-to-undo changes (deleting data, rewriting working modules, changing the database schema, changing what gets collected).
 - Docs, the daily report and the wiki are in English (changed 2026-10-20; the user's wishes are in [docs/VISION.md](docs/VISION.md)). In chat, answer in the language the user writes in.
-- A new user starts with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). If `config/sources.local.json` is missing or still has `REPLACE_WITH_…` values, help them finish that guide before any run.
+- A new user starts with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md), or asks Claude to set it up: then follow [docs/SETUP_WITH_CLAUDE.md](docs/SETUP_WITH_CLAUDE.md). If `config/sources.local.json` is missing or still has `REPLACE_WITH_…` values, help them finish that guide before any run.
 
 ## Project basics
 
