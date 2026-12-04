@@ -167,7 +167,14 @@ class Prints:
         return re.sub(r"\s+", " ", self.paths.inside(extra).read_text(encoding="utf-8")).strip()
 
     def same(self, a, b):
-        """Every page of a and b has the same text and the same picture, and their notes.md (if any) the same text."""
+        """Every page of a and b has the same text and the same picture, and their notes.md (if any) the same text.
+        A file that can't be opened is never the same: it is read as usual, and the rest of copy-check goes on."""
+        try:
+            return self.compare(a, b)
+        except (OSError, UnicodeError):
+            return False
+
+    def compare(self, a, b):
         if self.extra(a) != self.extra(b):
             return False
         ta, tb = self.text(a), self.text(b)
@@ -175,6 +182,14 @@ class Prints:
             return False
         pa, pb = self.pictures(a), self.pictures(b)
         return pa is not None and pa == pb
+
+
+def record(paths, digest, target, day):
+    """The proof that copy-check found these pages identical (wiki.copy_records): without it a copy note never counts."""
+    folder = paths.inside(wiki.COPY_RECORDS); folder.mkdir(parents=True, exist_ok=True)
+    f = folder / f"{digest}.json"; temp = f.with_name(f.name + ".part")
+    temp.write_text(json.dumps({"copy": digest, "target": target, "checked": day, "method": METHOD, "dpi": DPI}), encoding="utf-8")
+    temp.replace(f)
 
 
 def link(from_course, to_path):
@@ -227,6 +242,22 @@ def copy_check(root, apply=False, pages=None, prints=None, today=None):
                and not (c["format"] == "zip" and c.get("members") is not None)]
     out = {"compared": 0, "copies": [], "applied": False, "written": []}
     day = (today or date.today()).isoformat()
+    # A copy note without copy-check's record (written before records existed, or not by copy-check): compare its pages
+    # again; with apply, record it when they match. Otherwise it stays invalid and the file goes back to the reading queue.
+    recorded, by_path = wiki.copy_records(paths), {n["path"]: d for d, n in found.items()}
+    for digest, note in sorted(found.items()):
+        if note.get("status") != "copy" or recorded.get(digest) or not note.get("copy_of") or not comparable(contents[digest]):
+            continue
+        target = by_path.get(wiki.copy_target(note))
+        if target is None or not (found[target]["complete"] and found[target].get("status") == "complete") \
+                or target == digest or contents[target]["pages"] != contents[digest]["pages"] or not comparable(contents[target]):
+            continue
+        out["compared"] += 1
+        if prints.same(digest, target):
+            out.setdefault("recorded", []).append(note["path"])
+            if apply: record(paths, digest, target, day)
+        else:
+            out.setdefault("not_copies", []).append(note["path"])   # the reading queue asks for a full note
     for digest in sorted(waiting, key=lambda d: (contents[d]["course"], contents[d]["name"])):
         candidates = sorted(t for t in targets.get(contents[digest]["pages"], []) if t != digest)
         if not candidates:
@@ -249,8 +280,9 @@ def copy_check(root, apply=False, pages=None, prints=None, today=None):
                     f.write(copy_note(c, digest, target_path, header, day))
             except FileExistsError:
                 out.setdefault("not_written", []).append({"note": entry["note"], "reason_code": "note_already_exists"}); continue
+            record(paths, digest, match, day)
             out["written"].append(entry["note"])
-    out["applied"] = bool(apply and out["written"])
-    if apply and out["written"]:
+    out["applied"] = bool(apply and (out["written"] or out.get("recorded")))
+    if out["applied"]:
         out["next"] = "run wiki-check: it counts each copy note as read while the note it points to is complete"
     return out

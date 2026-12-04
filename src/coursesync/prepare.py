@@ -617,7 +617,11 @@ def prepare(root, limit=None, retry_problems=False, redo=(), convert=libreoffice
             old = paths.inside(f"data/prepared/{item['sha256']}")
             if item.get("redo") or (retry_problems and (old / MANIFEST).is_file() and load_manifest(paths, item["sha256"]).get("problem")):
                 if old.exists():
-                    if convert is libreoffice and item["format"] not in ("unnamed", "illustrator"):   # never delete a good prepared copy that this computer cannot rebuild (those two need no tool)
+                    # never delete a good prepared copy that this computer cannot rebuild ("unnamed" and "illustrator" need no tool;
+                    # a large PDF needs only Poppler)
+                    if convert is libreoffice and item["format"] == "large-pdf":
+                        tools.require("pdftoppm")
+                    elif convert is libreoffice and item["format"] not in ("unnamed", "illustrator"):
                         tools.require("soffice"); tools.require("pdftoppm")
                     shutil.rmtree(old)
             m = prepare_one(paths, item, convert)

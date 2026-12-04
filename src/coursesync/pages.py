@@ -116,8 +116,9 @@ def check_links(line, page, top, ctx):
             sources += 1
         elif dest.name == "news.md" and anchor:
             sources += 1
-        elif dest.name == ANSWERS and ANSWER_ANCHOR.match(anchor) and dest.parent.parent == top:
-            sources += 1   # one of the user's answers, in a course folder's answers.md (the one check_answers checks)
+        elif dest.name == ANSWERS and ANSWER_ANCHOR.match(anchor) and dest.parent.parent == top \
+                and anchor in ctx.get("valid_answers", {}).get(dest, ()):
+            sources += 1   # one of the user's answers, in a course folder's answers.md that passes check_answers
     return errors, sources
 
 
@@ -316,6 +317,15 @@ def check_pages(paths, results, announcements, now=None, write=True, table=None)
     ctx = {"now": now or datetime.now(), "announcements": announcements, "courses": table,
            "notes": {paths.inside(r["path"]): r for r in results if r["valid"]}}
     invalid, written, lint, rows, waiting = [], [], [], {}, []
+    # The user's answers first: an answer counts as a source only while its answers.md passes check_answers (review 2026-12-04).
+    ctx["valid_answers"], answer_errors = {}, {}
+    for course in table.folders:
+        page = top / course / ANSWERS
+        if page.is_file():   # optional: only a course where the user answered something has one
+            r = check_page(course, ANSWERS, page, top, ctx)
+            answer_errors[course] = r["errors"]
+            if not r["errors"]:
+                ctx["valid_answers"][page] = anchors_of(page, {})
     for course in table.folders:
         folder = top / course
         written_news = []
@@ -339,10 +349,8 @@ def check_pages(paths, results, announcements, now=None, write=True, table=None)
                     if n["complete"] and n["course"] == course and n["header"]["kind"] == "lecture" and not n.get("same_as") \
                             and Path(n["path"]).name not in r["text"]:
                         lint.append(f"{rel}: lecture note {Path(n['path']).name} is not mentioned yet")
-        if (folder / ANSWERS).is_file():   # optional: only a course where the user answered something has one
-            r = check_page(course, ANSWERS, folder / ANSWERS, top, ctx)
-            if r["errors"]:
-                invalid.append({"path": f"data/wiki/{course}/{ANSWERS}", "errors": r["errors"]})
+        if answer_errors.get(course):
+            invalid.append({"path": f"data/wiki/{course}/{ANSWERS}", "errors": answer_errors[course]})
         waiting += [a for a in announcements if a["course"] == course and a["anchor"] not in written_news]
         if folder.is_dir():
             for p in folder.iterdir():

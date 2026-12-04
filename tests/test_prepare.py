@@ -221,6 +221,19 @@ class PrepareCase(unittest.TestCase):
                 prep.prepare(self.root, redo=[item["sha256"][:8]])   # the real converter, missing on this computer
             self.assertEqual(e.exception.code, "tool_missing"); self.assertTrue(manifest.is_file())   # the good copy is kept
 
+    def test_redoing_a_large_pdf_needs_only_poppler(self):
+        """Review 2026-12-04: a large PDF's smaller copy is made with pdftoppm alone; LibreOffice is not asked for."""
+        from unittest.mock import patch
+        item = {**self.original(fixtures.PDF, ".pdf", "big.pdf", "large-pdf"), "tier": 1}
+        (self.root / "data/prepared" / item["sha256"]).mkdir(parents=True)
+        asked = []
+        class NoLedger:
+            def __init__(self, root): pass
+            def close(self): pass
+        with patch("coursesync.ledger.Ledger", NoLedger), patch("coursesync.reading.catalog", lambda *a, **k: {item["sha256"]: item}),                 patch("coursesync.tools.require", asked.append),                 patch("coursesync.prepare.prepare_one", lambda paths, i, convert: {"problem": "stopped here", "units": 0, "members": []}):
+            prep.prepare(self.root, redo=[item["sha256"][:8]])
+        self.assertEqual(asked, ["pdftoppm"])
+
     def test_damaged_prepared_copy_is_not_trusted(self):
         item = self.original(workbook(), ".xlsx", "book.xlsx", "excel")
         prep.prepare_one(self.paths, item, fake_convert)

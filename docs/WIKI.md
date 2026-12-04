@@ -128,7 +128,7 @@ summary: "Same text and pictures as \"Exercise 2 — Site analysis brief\" on al
 ```
 
 - It counts as read only while the note it links to is valid and `complete` (never another copy note) and has as many pages; if that note breaks, the file is back in the reading queue.
-- **Only `copy-check` writes copy notes.** Claude never writes one by hand and never edits one. A page that differs in anything (a date, a drawing, a page without text that looks different) means the file is read as usual.
+- **Only `copy-check` writes copy notes.** Claude never writes one by hand and never edits one. For each copy note it writes, `copy-check` also keeps a record in `data/indexes/copy-pairs/` (which content matched which); `wiki-check` accepts a copy note only when its link points to the content in that record. A copy note without a record (hand-written, or written before records existed) is compared again by the next `copy-check --apply`: recorded if the pages still match, otherwise it stays invalid and the reading queue asks for a full note in its place. A page that differs in anything (a date, a drawing, a page without text that looks different) means the file is read as usual.
 - A Word or PowerPoint file's speaker notes, hidden slides and comments (`notes.md` from `prepare`) must be the same text too, or both absent.
 - Course pages cite the full note, never the copy note (`wiki-check` refuses a link to a copy note). A second note for the same content is an error; a full note keeps its place before a copy note.
 - Only contents that open as a PDF are compared (PDFs, prepared Word and PowerPoint files). Pictures, text files, Excel sheets and books are always read.
@@ -257,7 +257,7 @@ A page that fails is listed with its errors and `wiki-check` exits with code 1 (
 
 ### 5.2 Structure
 
-1. **Title and one-line verdict** — date, time, e.g. "3 new things; all 7 sources checked".
+1. **Title and one-line verdict** — date, time, e.g. "3 new things; all sources checked".
 2. **Needs your attention** — only if something needs you: expired login, held Drive folders, conflicts, files that could not be read, and every paused download from `report-status`'s `paused_files` (D69): name, course, tries and the last one, why in plain words, whether an older copy is saved, and who acts (`retry`: "next check" = the program tries again by itself; "you" = the user must decide). A file never downloaded at all comes first. When school pages were not checked because of the sign-in or a browser error (or are paused for it), this section starts with **"School needs you:** when you are at the computer, say "run CourseSync, I'm here" and sign in in the window that opens (D49)."
 3. **By course** — for each course with something new: *News*, *New & changed files*, *Assignments & deadlines* (new or changed), each linking to wiki and original.
 4. **Coming up** — deadlines in the next 14 days from all `assignments.md` tables.
@@ -271,7 +271,7 @@ Rules: most important first; every line has a source link; "no updates" only whe
 ```markdown
 # CourseSync report · Wed 2026-10-21 08:45
 
-3 new things; all 7 sources checked.
+3 new things; all 9 sources checked.
 
 ## Needs your attention
 - New Drive folder **`03_Group_Work`** held — it contains 14 files named `GROUP_xx_*.pdf` (looks like student uploads). Tell me "collect" or "ignore".

@@ -136,8 +136,11 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
                     fmt = item["format"] = "unnamed"   # read through `prepare`'s correctly named copy (D83)
             except OSError as e:   # missing or locked: this file's problem, never the whole command's
                 item["problem"] = "could not open the original: " + type(e).__name__; continue
-        if fmt == "pdf" and paths.inside(item["original"]).stat().st_size > READER_MAX:
-            fmt = item["format"] = "large-pdf"
+        try:
+            if fmt == "pdf" and paths.inside(item["original"]).stat().st_size > READER_MAX:
+                fmt = item["format"] = "large-pdf"
+        except OSError as e:   # missing original (an old version too): this file's problem, never the whole command's
+            item["problem"] = "could not open the original: " + type(e).__name__; continue
         if fmt == "unsupported":
             item["problem"] = "unsupported format"
         elif fmt == "pdf":
@@ -157,9 +160,12 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
                     member = {"sha256": m["sha256"], "format": m["format"], "original": item["original"], "first_seen": item["first_seen"],
                               "places": item["places"], "course": item["course"], "tier": item["tier"], "name": Path(m["path"]).name,
                               "source": item["source"] + " → " + m["path"], "open": m["open"], "pages": m["pages"],
-                              "problem": m.get("problem"), "parent": digest}
+                              "problem": m.get("problem"), "parent": digest, "old": item["old"]}
                     item["members"].append(m["sha256"])
-                    result.setdefault(m["sha256"], member)
+                    if m["sha256"] in result:   # also in another ZIP: old only if old in both (an old ZIP's members are not new work)
+                        result[m["sha256"]]["old"] = result[m["sha256"]].get("old", False) and item["old"]
+                    else:
+                        result[m["sha256"]] = member
             else:
                 item["open"], item["pages"] = form["open"], form["pages"]
                 if form.get("extra"): item["extra"] = form["extra"]
@@ -169,13 +175,16 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
 def note_states(paths, contents, folders=None):
     """sha256 -> best note found for it: {'path', 'complete', 'valid', 'covered_to', 'errors'}."""
     states, rank = {}, lambda s: (s["complete"], s["valid"], s["covered_to"])
-    results = wiki.link_copies([{**wiki.check_note(p, contents, folders), "path": paths.rel(p)}
-                                for p in wiki.note_files(paths.inside("data/wiki"))])   # a copy note counts via its full note (D82)
-    for state in results:
+    # The same check as wiki-check (duplicates, copy notes through their full note, D82): the two never disagree.
+    for state in wiki.check_all(paths, contents, folders):
         digest = state["sha256"]
         if digest in contents and (digest not in states or rank(state) > rank(states[digest])):
             states[digest] = state
     return states
+
+
+COPY_BROKEN = ("this copy note no longer counts: replace the whole file with a full note (status partial or complete), "
+               "reading from p. 1; never edit or re-point its link (only copy-check writes copy notes)")
 
 
 def queue(contents, states, folders=None):
@@ -199,7 +208,10 @@ def queue(contents, states, folders=None):
                 "note": note["path"] if note else f"data/wiki/{c['course']}/files/{slug(c['name'])}--{digest[:8]}.md"}
         if c.get("extra"): item["extra"] = c["extra"]
         if len(c["places"]) > 1: item["also_at"] = [p["source"] for p in c["places"][1:]]
-        if state == "invalid": item["errors"] = note["errors"]
+        if state == "invalid":
+            item["errors"] = note["errors"]
+            if note.get("status") == "copy":   # D82: never repaired by hand; it becomes a full note
+                item["errors"] = item["errors"] + [COPY_BROKEN]
         items.append(item)
     started = {"invalid": 0, "partial": 1, "waiting": 2}
     order = {c: i for i, c in enumerate(folders or courses.DEFAULT.folders)}

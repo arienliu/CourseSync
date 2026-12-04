@@ -269,6 +269,31 @@ class QueueCase(unittest.TestCase):
         gone = reading.catalog(self.c.l, self.paths, self.fake_pages)[self.sha["l1"]]
         self.assertEqual(gone["problem"], "could not open the original: FileNotFoundError")   # this file only, not the command
 
+    def test_files_of_an_old_zip_are_not_new_reading_work(self):
+        """Review 2026-12-04: reading-queue loads old versions (D82 fix); a replaced ZIP's members are old too, unless
+        the current ZIP has the same member."""
+        db = self.c.l.db
+        rid = db.execute("SELECT resource_id FROM resources WHERE remote_resource_id='l1'").fetchone()[0]
+        db.execute("UPDATE resources SET display_name='maps.zip' WHERE resource_id=?", (rid,))
+        db.execute("UPDATE remote_observations SET display_name='maps.zip' WHERE resource_id=?", (rid,))
+        db.execute("UPDATE resource_versions SET media_type='application/zip' WHERE content_sha256=?", (self.sha["l1"],))
+        old = db.execute("SELECT * FROM resource_versions WHERE resource_id=?", (rid,)).fetchone()
+        new = uid("V")
+        db.execute("INSERT INTO resource_versions SELECT ?, resource_id, 2, ?, original_ref, media_type, processing_policy, policy_revision,"
+                   " policy_basis, source_version_label, '2026-10-20T10:00:00.000Z' FROM resource_versions WHERE version_id=?", (new, "f" * 64, old["version_id"]))
+        db.execute("UPDATE resources SET latest_saved_version_id=? WHERE resource_id=?", (new, rid))
+        db.commit()
+        kept, dropped = "a" * 64, "b" * 64
+        member = lambda s, n: {"path": n, "sha256": s, "format": "pdf", "open": "data/prepared/x/" + n, "pages": 2}
+        def prepared(paths, digest, fmt, pages=None):
+            if fmt != "zip": return None
+            return {"members": [member(kept, "kept.pdf"), member(dropped, "dropped.pdf")] if digest == self.sha["l1"] else [member(kept, "kept.pdf")]}
+        contents = reading.catalog(self.c.l, self.paths, self.fake_pages, prepared, old=True)
+        self.assertEqual((contents[kept]["old"], contents[dropped]["old"]), (False, True))
+        items, _, _ = reading.queue(contents, {})
+        names = [i["name"] for i in items]
+        self.assertIn("kept.pdf", names); self.assertNotIn("dropped.pdf", names)
+
     def test_unopenable_pdf_is_a_problem_not_read(self):
         def broken(path): raise Rejected("could_not_open_pdf", "Syntax Error")
         contents = reading.catalog(self.c.l, self.paths, broken)

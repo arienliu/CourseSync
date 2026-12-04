@@ -120,6 +120,29 @@ class CopyCheckCase(unittest.TestCase):
         again = self.check(apply=True)   # it has a note now: nothing to compare, nothing written
         self.assertEqual((again["compared"], again["written"]), (0, []))
 
+    def test_a_copy_note_nobody_checked_never_counts(self):
+        """Review 2026-12-04: only copy-check writes copy notes. One written by hand (or kept after its record is gone)
+        is not "read"; the queue asks for a full note; copy-check compares it again and records it only if it matches."""
+        brief_note = f"data/wiki/aud/files/x--{self.sha['brief'][:8]}.md"
+        contents = self.q.run_queue()[0]
+        header, _, _ = wiki.split_note((self.root / brief_note).read_text(encoding="utf-8"))
+        name = f"data/wiki/statistics/files/{reading.slug('Lecture1.pdf')}--{self.sha['l1'][:8]}.md"
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_text(copies.copy_note(contents[self.sha["l1"]], self.sha["l1"], brief_note, header, "2026-12-04"), encoding="utf-8")
+        _, items, read, _ = self.q.run_queue()
+        lecture = next(i for i in items if i["name"] == "Lecture1.pdf")
+        self.assertEqual((read, lecture["state"], lecture["read_pages"]), (1, "invalid", [1, 3]))
+        self.assertIn(reading.COPY_BROKEN, lecture["errors"])   # replace it with a full note, never re-point the link
+        self.assertFalse(wiki.wiki_check(self.root, pages=self.q.fake_pages, write=False)["ok"])
+        self.prints.pairs = set()   # the pages differ: nothing is recorded, it stays unread
+        self.assertEqual(self.check(apply=True)["not_copies"], [name])
+        self.assertEqual(self.q.run_queue()[2], 1)
+        self.prints.pairs = {frozenset((self.sha["brief"], self.sha["l1"]))}   # they match: recorded, now it counts
+        self.assertEqual(self.check(apply=True)["recorded"], [name])
+        self.assertEqual(self.q.run_queue()[2], 2)
+        (self.root / wiki.COPY_RECORDS / f"{self.sha['l1']}.json").unlink()   # the record is gone: read it again
+        self.assertEqual(self.q.run_queue()[2], 1)
+
     def test_a_copy_of_an_old_version_counts_in_the_reading_queue(self):
         """Real run 2026-12-04: the Drive replaced a file already read by a near-copy. Its full note now belongs to the
         older version; reading-queue must still accept the copy note, as wiki-check does."""

@@ -158,6 +158,11 @@ class AnswersCase(PagesBase):
         self.assertFalse(any("answers.md" in w for w in lint))   # an expected file, not "unexpected"
         self.page("assignments.md", assignments(("AUD-1", ["- **Task:** x ([your answer](answers.md#u-2026-10-20-9))"])))
         self.assertIn("AUD-1: broken link: no anchor '#u-2026-10-20-9' in answers.md", self.errors())
+        # Review 2026-12-04: an answers.md that fails its checks gives no sources (the entry may lack the user's words).
+        self.page("assignments.md", assignments(("AUD-1", [f"- **Task:** final review {cite}"])))
+        self.answers(answer("u-2026-10-20-2", "2026-10-20", words=None))
+        self.assertTrue(self.errors("answers.md"))
+        self.assertTrue(any("no source link" in e for e in self.errors()))
 
     def test_answer_format(self):
         self.answers(answer("u-2026-10-19-1", "2026-10-19"),           # older first: wrong order

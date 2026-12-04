@@ -213,14 +213,36 @@ def check_note(path, known, folders=None):
     return check_text(text, path.name, path.parent.parent.name if path.parent.name == "files" else "", known, folders)
 
 
-def link_copies(results):
+COPY_RECORDS = "data/indexes/copy-pairs"
+
+
+def copy_records(paths):
+    """D82: copy sha256 -> the sha256 whose pages copy-check found identical. Written only by copy-check, so a copy note
+    nobody checked (written by hand, or its link changed) never counts. Derived data: if deleted, the copies are read."""
+    folder, out = paths.inside(COPY_RECORDS), {}
+    for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+            if f.stem == r["copy"]: out[r["copy"]] = r["target"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def copy_target(r):
+    """The project path a copy note's link points to."""
+    return posixpath.normpath(posixpath.join(posixpath.dirname(r["path"]), r["copy_of"]))
+
+
+def link_copies(results, recorded=None):
     """D82: a copy note counts only while the note it links to is a valid, complete full note of another content with
-    as many pages. `results` carry `path` relative to the project (data/wiki/<course>/files/<name>.md)."""
+    as many pages, and (when `recorded` is given) copy-check recorded that pair. `results` carry `path` relative to the
+    project (data/wiki/<course>/files/<name>.md)."""
     by_path = {r["path"]: r for r in results}
     for r in results:
         if r.get("status") != "copy" or not r["valid"]:
             continue
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(r["path"]), r["copy_of"]))
+        target = copy_target(r)
         t = by_path.get(target)
         if t is None:
             problem = f"Same as: {r['copy_of']} is not a note in the wiki"
@@ -230,6 +252,8 @@ def link_copies(results):
             problem = f"Same as: the note it links to has {t['pages']} pages, this content {r['pages']}"
         elif t["sha256"] == r["sha256"]:
             problem = "Same as: the note it links to is for this same content"
+        elif recorded is not None and recorded.get(r["sha256"]) != t["sha256"]:
+            problem = "Same as: copy-check never found these pages identical (only `copy-check --apply` writes copy notes)"
         else:
             r["same_as"] = target; continue
         r.update(valid=False, complete=False, errors=[problem])
@@ -266,14 +290,15 @@ def check_all(paths, contents, folders=None):
             header, _, _ = split_note(p.read_text(encoding="utf-8"))
             r["header"] = header
         results.append(r)
-    link_copies(results)
+    recorded = copy_records(paths)
+    link_copies(results, recorded)
     # A second note for a content is an error; a full note keeps its place before a copy note (D82).
     for r in sorted((r for r in results if r["valid"]), key=lambda r: (r.get("status") == "copy", r["path"])):
         if r["sha256"] in seen:
             r.update(valid=False, complete=False, errors=[f"another note already covers this content: {seen[r['sha256']]}"])
         else:
             seen[r["sha256"]] = r["path"]
-    return link_copies(results)   # again: a copy whose full note just lost its place no longer counts
+    return link_copies(results, recorded)   # again: a copy whose full note just lost its place no longer counts
 
 
 def course_index(course, notes, waiting, problems, table=None):
