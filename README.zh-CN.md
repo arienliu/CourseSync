@@ -17,7 +17,7 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 
 ## 你需要什么
 
-- **Windows 10 或 11。** 目前还不支持 Mac 和 Linux。
+- **Windows 10 或 11。** macOS 已有代码但尚未测试（[指南 §12](docs/GETTING_STARTED.zh-CN.md#12-在-mac-上尚未测试)）；不支持 Linux。
 - **Google Chrome**、**Python** 3.12 或更新版本，以及 **Git**，都是免费的。
 - **你自己的 PoliTo 账号。**
 - **Claude Code 和付费的 Claude 订阅，每人一份。** 阅读由 Claude 完成，每个学生用自己的订阅运行 CourseSync。没有它，CourseSync 仍会下载并归档所有内容，但不会阅读任何文件。第一次完整读完一个学期会用掉订阅用量上限的很大一部分（[阅读的成本](docs/GETTING_STARTED.zh-CN.md#8-阅读的成本)）。
@@ -26,7 +26,7 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 
 > 注：`docs/` 中的设计文档、程序生成的报告和 wiki 都是英文的；本文件只是 README 的中文版。
 
-## 状态（2026-12-03）
+## 状态（2026-12-04）
 
 | 部分 | 状态 |
 | --- | --- |
@@ -34,6 +34,7 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 | 收集 | ✅ 课程页面（文件和公告）、studio 的 Drive 文件夹（屏蔽提交文件夹，新文件夹先暂停等待决定）以及老师的邮件（只读）。每个版本都会保留 |
 | 阅读 | ✅ Claude 完整阅读每个文件，并写一篇经过校验的笔记。在作者的学期中，356 个文件已读 354 个（另外 2 个是无法读取的格式） |
 | Wiki、报告、资料库 | ✅ 每门课程：带计算状态的作业、通知、考试、主题。每日报告、可浏览的资料库和 Obsidian 库 |
+| 修改 | ✅ 用命令修改，从不手动编辑文件：添加课程、老师或 Drive 文件夹；新学期的课程；让结课的课程退休（每周检查）；停止收取邮件（[指南 §6.1](docs/GETTING_STARTED.zh-CN.md#61-新学期)） |
 | 运行方式 | ✅ 手动运行（在 Claude Code 中说 "run CourseSync"），或在 Claude 桌面应用中设为每日定时任务（[docs/DAILY_RUN.md](docs/DAILY_RUN.md)） |
 
 详情和后续计划：[docs/ROADMAP.md](docs/ROADMAP.md)。

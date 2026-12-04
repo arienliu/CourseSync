@@ -24,7 +24,7 @@ Why: to know what the assignments are and what they require, and to prepare for 
 
 It runs on your own computer. Course files, the wiki, reports and logins never leave it or go into Git.
 
-## Status (2026-12-03)
+## Status (2026-12-04)
 
 | Part | State |
 | --- | --- |
@@ -32,6 +32,7 @@ It runs on your own computer. Course files, the wiki, reports and logins never l
 | Collect | ✅ Course pages (files and announcements), a studio's Drive folder (hand-in folders blocked, new folders held for a decision) and teachers' e-mails (read-only). Every version is kept |
 | Read | ✅ Claude reads each file completely and writes a checked note. On the author's semester, 354 of 356 files are read (the other 2 are formats it can't read) |
 | Wiki, report, library | ✅ Per course: assignments with a computed status, news, exam, topics. A daily report, a browsable library and an Obsidian vault |
+| Changes | ✅ By command, never by editing a file: add a course, a teacher or a Drive folder; a new semester's courses; retire a finished course (checked weekly); stop collecting e-mail ([guide §6.1](docs/GETTING_STARTED.md#61-a-new-semester)) |
 | Running | ✅ By hand ("run CourseSync" in Claude Code) or as a daily scheduled task in the Claude desktop app ([docs/DAILY_RUN.md](docs/DAILY_RUN.md)) |
 
 Details and next steps: [docs/ROADMAP.md](docs/ROADMAP.md).
