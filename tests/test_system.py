@@ -80,7 +80,7 @@ class MacCase(unittest.TestCase):
         from coursesync import setup_check as sc, support
         home = Path(tempfile.mkdtemp()).resolve(); self.addCleanup(lambda: __import__("shutil").rmtree(home, ignore_errors=True))
         project = home / "Documents" / "CourseSync"; project.mkdir(parents=True)
-        with as_mac(), mock.patch.object(Path, "home", return_value=home),                 mock.patch.object(support, "tools", return_value={"pdfinfo": False, "pdftoppm": False, "soffice": True}),                 mock.patch.object(support, "chrome", return_value={"chrome_found": True, "school_profile_exists": False}):
+        with as_mac(), mock.patch.object(Path, "home", return_value=home),                 mock.patch.object(support, "tools", return_value={"pdfinfo": False, "pdftoppm": False, "pdftotext": False, "soffice": True}),                 mock.patch.object(support, "chrome", return_value={"chrome_found": True, "school_profile_exists": False}):
             result = sc.setup_check(project)
         codes = {p["reason_code"] for p in result["problems"] + result["warnings"]}
         self.assertNotIn("system_not_supported", codes); self.assertNotIn("local_appdata_unavailable", codes)

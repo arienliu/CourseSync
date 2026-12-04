@@ -1,6 +1,7 @@
 """The outside programs CourseSync needs, and where to find them (docs/GETTING_STARTED.md step 2).
 
-- Poppler: `pdfinfo` counts a PDF's pages (the reading queue); `pdftoppm` turns a too-big PDF into pictures (prepare).
+- Poppler: `pdfinfo` counts a PDF's pages (the reading queue); `pdftoppm` turns a too-big PDF into pictures (prepare);
+  `pdftotext` and `pdftoppm` compare pages to find near-copies of files already read (copy-check, D82).
 - LibreOffice: `soffice` converts Word, PowerPoint and old Excel files (prepare).
 
 Each is looked for, in this order: its environment variable (COURSESYNC_PDFINFO, …), the system path, then the usual
@@ -21,6 +22,7 @@ LIBREOFFICE = "winget install --id TheDocumentFoundation.LibreOffice --exact"
 TOOLS = {
     "pdfinfo": {"env": "COURSESYNC_PDFINFO", "exe": "pdfinfo.exe", "package": "Poppler", "install": POPPLER},
     "pdftoppm": {"env": "COURSESYNC_PDFTOPPM", "exe": "pdftoppm.exe", "package": "Poppler", "install": POPPLER},
+    "pdftotext": {"env": "COURSESYNC_PDFTOTEXT", "exe": "pdftotext.exe", "package": "Poppler", "install": POPPLER},
     "soffice": {"env": "COURSESYNC_SOFFICE", "exe": "soffice.com", "package": "LibreOffice", "install": LIBREOFFICE},
 }
 # macOS (M12, untested on a Mac): Homebrew installs Poppler's programs and LibreOffice's app.

@@ -142,6 +142,8 @@ def main():
     sub.add_parser("check-tools", help="Check that Poppler and LibreOffice are installed and found (read-only)")
     sub.add_parser("setup-check", help="Is this computer and folder ready? Problems with a reason_code and how to fix each (read-only)")
     sub.add_parser("support-info", help="A summary to paste into a problem report: versions, counts, reason codes; no names or paths (read-only)")
+    cc = sub.add_parser("copy-check", help="Find files that are page-for-page copies of files already read (same text and pictures) and give them a copy note instead of a second reading; dry run unless --apply")
+    cc.add_argument("--apply", action="store_true", help="Write the copy notes (default: only list the copies)")
     rq = sub.add_parser("reading-queue", help="Readable file contents without a complete, valid note, most important first (read-only)")
     rq.add_argument("--limit", type=int, default=20, help="How many items to list (0 = all)")
     prep = sub.add_parser("prepare", help="Make readable copies of Word, PowerPoint, Excel and ZIP files in data/prepared/ (originals untouched)")
@@ -207,6 +209,9 @@ def main():
         elif args.command == "support-info":
             from .support import support_info
             result = support_info(root)
+        elif args.command == "copy-check":
+            from .copies import copy_check
+            result = copy_check(root, apply=args.apply)
         elif args.command == "reading-queue":
             from .reading import reading_queue
             result = reading_queue(root, limit=args.limit or None)

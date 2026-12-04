@@ -4,9 +4,12 @@ Claude writes the notes; this module decides whether a note is valid. A note is 
 header names a known readable file content, its *Page by page* section covers pages 1..N with no
 gaps or overlaps, and its facts carry page references to pages that exist. A note that covers only
 the first part of a long file is valid as `partial`; the file counts as read only when `complete`.
+A copy note (`status: copy`, D82, written only by `copy-check`) counts as read while the full note it
+links to is valid, complete and has as many pages (`link_copies`).
 Nothing here changes a note.
 """
 import json
+import posixpath
 import re
 from datetime import date
 from pathlib import Path
@@ -15,6 +18,8 @@ from . import courses
 KINDS = ("assignment", "exam-info", "rules", "lecture", "reference", "admin", "other")
 FIELDS = ("title", "course", "kind", "sha256", "source", "first_seen", "pages", "status", "summary")
 SECTIONS = ("Summary", "Assignments and requirements", "Key concepts", "Page by page", "Doubts")
+COPY_SECTIONS = ("Same as",)   # a copy note (D82)
+SAME_AS = re.compile(r"^- \[[^\]]+\]\(([^)\s]+\.md)\) — \S")
 CITED = ("Assignments and requirements", "Key concepts", "Doubts")   # every bullet needs a page reference
 PART = 40   # pages per reader helper (D23)
 
@@ -70,8 +75,9 @@ def split_note(text):
                 errors.append("text before the first '## ' section")
         else:
             sections[current].append(line)
-    if list(sections) != list(SECTIONS):
-        errors.append("sections must be exactly, in this order: " + " · ".join(SECTIONS) + f" (found: {' · '.join(sections) or 'none'})")
+    expected = COPY_SECTIONS if header.get("status") == "copy" else SECTIONS
+    if list(sections) != list(expected):
+        errors.append("sections must be exactly, in this order: " + " · ".join(expected) + f" (found: {' · '.join(sections) or 'none'})")
     return header, sections, errors
 
 
@@ -149,12 +155,19 @@ def check_text(text, name, folder, known, folders=None):
     if header.get("kind") and header["kind"] not in KINDS:
         errors.append("kind must be one of: " + ", ".join(KINDS))
     status = header.get("status")
-    if status and status not in ("partial", "complete"):
+    if status and status not in ("partial", "complete", "copy"):
         errors.append("status must be 'partial' or 'complete'")
     try:
         date.fromisoformat(str(header.get("first_seen", "")))
     except ValueError:
         if header.get("first_seen"): errors.append("first_seen must be a date YYYY-MM-DD")
+    if status == "copy":   # D82: one link to the full note; link_copies checks what it points to
+        lines = [l for l in sections.get("Same as", []) if l.strip()]
+        found = SAME_AS.match(lines[0]) if len(lines) == 1 else None
+        if not found:
+            errors.append("Same as: exactly one line '- [title](path to the full note.md) — …'")
+        return {"sha256": digest or None, "status": status, "pages": pages, "covered_to": pages or 0,
+                "copy_of": found.group(1) if found else None, "valid": not errors, "complete": not errors, "errors": errors}
     covered_to, problems = coverage(sections.get("Page by page", []), pages)
     errors += problems
     for title in CITED:
@@ -200,6 +213,29 @@ def check_note(path, known, folders=None):
     return check_text(text, path.name, path.parent.parent.name if path.parent.name == "files" else "", known, folders)
 
 
+def link_copies(results):
+    """D82: a copy note counts only while the note it links to is a valid, complete full note of another content with
+    as many pages. `results` carry `path` relative to the project (data/wiki/<course>/files/<name>.md)."""
+    by_path = {r["path"]: r for r in results}
+    for r in results:
+        if r.get("status") != "copy" or not r["valid"]:
+            continue
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(r["path"]), r["copy_of"]))
+        t = by_path.get(target)
+        if t is None:
+            problem = f"Same as: {r['copy_of']} is not a note in the wiki"
+        elif not t["complete"] or t.get("status") != "complete":
+            problem = "Same as: the note it links to is not a complete note (a copy note never links to another copy)"
+        elif t["pages"] != r["pages"]:
+            problem = f"Same as: the note it links to has {t['pages']} pages, this content {r['pages']}"
+        elif t["sha256"] == r["sha256"]:
+            problem = "Same as: the note it links to is for this same content"
+        else:
+            r["same_as"] = target; continue
+        r.update(valid=False, complete=False, errors=[problem])
+    return results
+
+
 def note_files(wiki):
     """Every Markdown file in data/wiki/<course>/files/ (also misplaced or badly named ones)."""
     wiki = Path(wiki)
@@ -229,12 +265,15 @@ def check_all(paths, contents, folders=None):
         if r["valid"]:
             header, _, _ = split_note(p.read_text(encoding="utf-8"))
             r["header"] = header
-            if r["sha256"] in seen:
-                r.update(valid=False, complete=False, errors=[f"another note already covers this content: {seen[r['sha256']]}"])
-            else:
-                seen[r["sha256"]] = r["path"]
         results.append(r)
-    return results
+    link_copies(results)
+    # A second note for a content is an error; a full note keeps its place before a copy note (D82).
+    for r in sorted((r for r in results if r["valid"]), key=lambda r: (r.get("status") == "copy", r["path"])):
+        if r["sha256"] in seen:
+            r.update(valid=False, complete=False, errors=[f"another note already covers this content: {seen[r['sha256']]}"])
+        else:
+            seen[r["sha256"]] = r["path"]
+    return link_copies(results)   # again: a copy whose full note just lost its place no longer counts
 
 
 def course_index(course, notes, waiting, problems, table=None):
@@ -249,7 +288,8 @@ def course_index(course, notes, waiting, problems, table=None):
         lines += ["| First seen | Kind | Title | Summary | Pages | Status |", "| --- | --- | --- | --- | --- | --- |"]
         for n in sorted(notes, key=lambda n: (n["header"]["first_seen"], n["header"]["title"].lower())):
             h = n["header"]; link = n["path"].split(f"data/wiki/{course}/", 1)[1]
-            status = ("complete" if n["complete"] else f"partial (p. 1–{n['covered_to']})") + (" · old version" if n.get("old") else "")
+            status = (f"same as [{cell(n['header']['title'])}]({posixpath.relpath(n['same_as'], f'data/wiki/{course}')})" if n.get("same_as")
+                      else "complete" if n["complete"] else f"partial (p. 1–{n['covered_to']})") + (" · old version" if n.get("old") else "")
             lines.append(f"| {h['first_seen']} | {h['kind']} | [{cell(h['title'])}]({link}) | {cell(h['summary'])} | {h['pages']} | {status} |")
     else:
         lines.append("No notes yet.")

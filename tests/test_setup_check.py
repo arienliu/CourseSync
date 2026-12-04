@@ -14,7 +14,7 @@ import subprocess
 
 GOOD_FOLDER = {"path_length": 14, "path_is_ascii": True, "inside_onedrive": False, "localappdata_set": True,
                "localappdata_is_ascii": True, "free_disk_gb": 120.0}
-ALL_TOOLS = {"pdfinfo": True, "pdftoppm": True, "soffice": True}
+ALL_TOOLS = {"pdfinfo": True, "pdftoppm": True, "pdftotext": True, "soffice": True}
 
 
 class SetupCheckCase(unittest.TestCase):
@@ -49,7 +49,7 @@ class SetupCheckCase(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "winget (macOS: test_system)")
     def test_missing_tools_are_listed_once_per_package(self):
-        self.tools = {"pdfinfo": False, "pdftoppm": False, "soffice": False}
+        self.tools = {"pdfinfo": False, "pdftoppm": False, "pdftotext": False, "soffice": False}
         out = self.check()
         self.assertFalse(out["ok"])
         self.assertEqual([(m["package"], m["winget_id"]) for m in out["missing_tools"]],

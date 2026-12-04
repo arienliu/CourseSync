@@ -151,13 +151,12 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
 def note_states(paths, contents, folders=None):
     """sha256 -> best note found for it: {'path', 'complete', 'valid', 'covered_to', 'errors'}."""
     states, rank = {}, lambda s: (s["complete"], s["valid"], s["covered_to"])
-    for p in wiki.note_files(paths.inside("data/wiki")):
-        result = wiki.check_note(p, contents, folders)
-        digest = result["sha256"]
-        if digest in contents:
-            state = {**result, "path": paths.rel(p)}
-            if digest not in states or rank(state) > rank(states[digest]):
-                states[digest] = state
+    results = wiki.link_copies([{**wiki.check_note(p, contents, folders), "path": paths.rel(p)}
+                                for p in wiki.note_files(paths.inside("data/wiki"))])   # a copy note counts via its full note (D82)
+    for state in results:
+        digest = state["sha256"]
+        if digest in contents and (digest not in states or rank(state) > rank(states[digest])):
+            states[digest] = state
     return states
 
 

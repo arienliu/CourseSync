@@ -162,7 +162,7 @@ You can also just ask Claude in that folder: "what's due this week?", "what's th
 
 ## 8. What reading costs
 
-Downloading is free. Reading uses your Claude plan's usage, because Claude reads every page, including the pictures. A full semester is a lot: the author had about 350 files to read and several thousand pages. Expect the first full read to take many runs and a large part of your usage limits. If a run is cut off (for example by a usage limit), the next run checks what really finished and continues from there. If Claude then says another run is still active, tell it the old one is gone. After that, daily runs only read what's new, which is much cheaper.
+Downloading is free. Reading uses your Claude plan's usage, because Claude reads every page, including the pictures. A full semester is a lot: the author had about 350 files to read and several thousand pages. Expect the first full read to take many runs and a large part of your usage limits. If a run is cut off (for example by a usage limit), the next run checks what really finished and continues from there. If Claude then says another run is still active, tell it the old one is gone. After that, daily runs only read what's new, which is much cheaper. A file whose every page is the same as a file already read (a new export of the same document, the same slides posted twice) is not read again: the program compares the pages' text and pictures and links it to the first note (`copy-check`).
 
 ## 9. Rules that protect you and others
 

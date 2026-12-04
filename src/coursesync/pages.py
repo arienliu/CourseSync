@@ -107,6 +107,8 @@ def check_links(line, page, top, ctx):
         if dest.parent.name == "files" and ctx.get("notes") is not None:
             if note is None:
                 errors.append(f"link to a note that does not pass wiki-check: {target}"); continue
+            if note.get("same_as"):
+                errors.append(f"link to a copy note: cite the full note it links to ({note['same_as']}) instead: {target}"); continue
             for r in wiki.REF.finditer(text):
                 last = int(r.group(2) or r.group(1))
                 if last > note["covered_to"]:
@@ -334,7 +336,7 @@ def check_pages(paths, results, announcements, now=None, write=True, table=None)
                 written_news = r["found"]
             if name == "topics.md":
                 for n in results:
-                    if n["complete"] and n["course"] == course and n["header"]["kind"] == "lecture" \
+                    if n["complete"] and n["course"] == course and n["header"]["kind"] == "lecture" and not n.get("same_as") \
                             and Path(n["path"]).name not in r["text"]:
                         lint.append(f"{rel}: lecture note {Path(n['path']).name} is not mentioned yet")
         if (folder / ANSWERS).is_file():   # optional: only a course where the user answered something has one

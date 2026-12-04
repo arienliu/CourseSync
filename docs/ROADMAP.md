@@ -94,7 +94,7 @@ Learned on day 1:
 - *By course* with `since` set works: no online change was claimed; backlog facts were shown under a clear "read for the first time" line.
 - "No updates" was earned by AUD (announcements only) and the Drive (every file re-downloaded every run — the M4 notes called this a "7-day rotation"; that applies only to school files). The 5 school pages with files stay `partial` → **open question for the user** (below).
 - Two notes needed a one-line fix after `wiki-check`; the rules behind them are now in `course-reader.md`.
-- Three exports of one AUD template were read three times (~140k tokens). A near-duplicate rule could save this — later, with the user's OK.
+- Three exports of one AUD template were read three times (~140k tokens). A near-duplicate rule could save this — later, with the user's OK. → ✅ built 2026-12-04: `copy-check` (D82).
 - Tool tips: in this environment a Bash `cd` moves the session's working folder (use absolute paths); PowerShell output piped into Python can start with a BOM.
 
 **Decided (user, 2026-10-21) — D42:** school files with unchanged HEAD values (size, Last-Modified, ETag) count as checked, with full byte checks every 7 days, so school pages can earn "no updates". At the same time, new announcements and removed files now block "no updates" (they did not before). On day 1's real data the new rule earns "no updates" for all 7 sources (5 by HEAD, 2 by bytes).
@@ -303,6 +303,7 @@ Already fine on a Mac: hard links (library), the no-replace file write, Chrome t
   3. ✅ (2026-11-05) Code `mail-check` (design A, user: full integration): 7 mail sources added with `config-update`; 13 tests, 299 pass.
   4. ✅ (2026-11-05) First real run: 1 teacher mail (Studio C) with its attachment; news entry written; step 3 of [DAILY_RUN.md](DAILY_RUN.md) runs `mail-check`. EPUB made readable the same day (D58).
 
+- ✅ **Near-copies are not read twice: `copy-check`** (D82, 2026-12-04; every page the same text and picture, else read as usual).
 - ✅ **Stop collecting e-mail after the first run: `mail-stop`** (D81, 2026-12-04; `--undo` resumes; the saved mail stays).
 - ✅ **Paused downloads are retried and reported** (D69, 2026-12-04). Found while checking why a run re-downloaded 64 unchanged files (that part is D6, as designed): 8 files had been paused for weeks, two Geomatics photo sets never downloaded, and no report said so.
 

@@ -68,6 +68,7 @@ One command-line program: `python scripts/coursesync.py <command>`.
 | `drive-folders` | ✅ built (`folders.py`). List held Drive folders; record the user's/Claude's decision (collect / block) (R8) |
 | `config-update` | ✅ built (`config_update.py`). Accept a deliberate config change; settings yes, a source's identity no (D29) |
 | `clean-staging` | ✅ built (`staging.py`). Delete temporary download copies whose archived original re-verifies |
+| `copy-check` | ✅ built (`copies.py`, D82). Give a waiting file whose every page has the same text and picture as a file already read a copy note instead of a second reading |
 | `reading-queue` | ✅ built (`reading.py`). List readable file contents that have no valid note yet, in priority order, with page counts (R13, R16) |
 | `prepare` | ✅ built (`prepare.py`). Convert what Claude cannot open directly (Word/PowerPoint → PDF via LibreOffice; Excel → text tables; ZIP → members) |
 | `wiki-check` | ✅ built (`wiki.py`, `pages.py`). Check notes and course pages (format, page coverage, links, known file); generate the assignments tables; rebuild all indexes (R17–R19) |

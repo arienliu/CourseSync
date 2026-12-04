@@ -103,6 +103,34 @@ A note counts only if all of these hold (code: `src/coursesync/wiki.py`):
 | Every cited bullet has `(p. N)`, pointing only to covered pages | `- **Task:** site analysis.` |
 | A `**Deadline:**` bullet has a quote; every `YYYY-MM-DD` is a real date | `2026-02-30` |
 | `complete` notes have a Summary; `partial` notes are not fully covered | — |
+| A copy note (§2.4) links to a valid, `complete` full note of another content with as many pages | its full note became invalid |
+
+### 2.4 Copy notes (D82)
+
+A **near-copy** has other bytes but the same pages as a file already read: a new export of an unchanged Google document, the same slides posted twice, a re-saved PDF. `copy-check` (run before reading, DAILY_RUN step 6) compares every content still waiting with every content that has a complete note and the same number of pages. Only when **every page** has the same text (`pdftotext`) **and** the same picture, pixel for pixel (`pdftoppm`, greyscale, 50 dpi), does it write a copy note at the item's usual note path:
+
+```markdown
+---
+title: "Exercise 2 — Site analysis brief"
+course: up
+kind: assignment
+sha256: 9f8e7d6c…
+source: "School · Material/Exercise_2_brief.pdf"
+first_seen: 2026-11-02
+pages: 6
+status: copy
+summary: "Same text and pictures as \"Exercise 2 — Site analysis brief\" on all 6 pages; read there."
+---
+
+## Same as
+- [full note](../../aud/files/exercise-2-brief--1a2b3c4d.md) — every page has the same text and picture as "Exercise 2 — Site analysis brief" (checked by `copy-check` on 2026-11-02, pictures at 50 dpi)
+```
+
+- It counts as read only while the note it links to is valid and `complete` (never another copy note) and has as many pages; if that note breaks, the file is back in the reading queue.
+- **Only `copy-check` writes copy notes.** Claude never writes one by hand and never edits one. A page that differs in anything (a date, a drawing, a page without text that looks different) means the file is read as usual.
+- A Word or PowerPoint file's speaker notes, hidden slides and comments (`notes.md` from `prepare`) must be the same text too, or both absent.
+- Course pages cite the full note, never the copy note (`wiki-check` refuses a link to a copy note). A second note for the same content is an error; a full note keeps its place before a copy note.
+- Only contents that open as a PDF are compared (PDFs, prepared Word and PowerPoint files). Pictures, text files, Excel sheets and books are always read.
 
 ## 3. Course pages
 

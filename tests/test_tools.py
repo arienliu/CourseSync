@@ -76,7 +76,7 @@ class FindCase(unittest.TestCase):
         self.assertIn("winget install --id TheDocumentFoundation.LibreOffice --exact", e.exception.detail)
         result = self.run_isolated(tools.check_tools)
         self.assertFalse(result["ok"])
-        self.assertEqual(sorted(m["tool"] for m in result["missing"]), ["pdfinfo", "pdftoppm", "soffice"])
+        self.assertEqual(sorted(m["tool"] for m in result["missing"]), ["pdfinfo", "pdftoppm", "pdftotext", "soffice"])
 
 
 def no_tool(*args, **kw):
