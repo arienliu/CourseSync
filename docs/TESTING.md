@@ -33,14 +33,14 @@ The MVP column marks checks that must pass before the MVP is done ([PRD §7](PRD
 | C2 | The full file list of every source is retrieved (all sub-folders) | R1, R2 | ✓ | ✅ |
 | C3 | Downloads are verified (size + SHA-256); a login or error page is never saved as a file | R4 | ✓ | ✅ |
 | C4 | Same content twice → stored once | R5 | ✓ | ✅ |
-| C5 | Changed content → new version, old version kept | R3 | ✓ | ✅ automated; real-world ⬜ |
-| C6 | A file removed online is kept and marked "removed online" | R3 | ✓ | ⬜ |
+| C5 | Changed content → new version, old version kept | R3 | ✓ | ✅ automated + real: new Drive exports of a booklet and a template (2026-11-04) and of three AUD files (2026-12-04) became new versions; the old ones stay in the library and keep their notes (D61) |
+| C6 | A file removed online is kept and marked "removed online" | R3 | ✓ | ✅ automated + real: an old syllabus and six lecture files (report 2026-11-18) and 24 old exam records (2026-12-01) were removed online; all kept in `_old_and_removed`, named "removed online" |
 | C7 | A renamed or moved file is not downloaded again; name and place are updated | R3 | ✓ | ⬜ |
 | C8 | Save-only formats are stored but not queued for reading (incl. `.qgs~`, GIS `.tif`) | R12 | ✓ | ✅ rules + 19 records fixed 2026-10-20 |
 | C9 | One source failing does not stop the others | R6 | ✓ | ✅ |
 | C10 | School login expiry is detected and reported, not retried | R6 | ✓ | ✅ automated + real-world 2026-10-20 (source paused, not retried) |
 | C11 | Google-native Drive files are exported and stored | R2 | ✓ | ✅ automated + 7 real exports 2026-10-20 |
-| C12 | A real teacher file replacement is detected | R3 | | ⬜ needs a real event |
+| C12 | A real teacher file replacement is detected | R3 | | ✅ real 2026-11-04: the course booklet replaced on the Drive was reported as "changed" and read again |
 
 ### Student uploads
 
@@ -62,7 +62,7 @@ The MVP column marks checks that must pass before the MVP is done ([PRD §7](PRD
 | D4 | A date without a year is kept as "year not stated", not guessed | R15 | ✓ | ✅ real: UP "11/11" and "Monday 16th of November" kept as "(year not stated)"; History year taken from the title and flagged in Doubts |
 | D5 | Unchanged content is not read again; a duplicate on school + Drive is read once | R13 | ✓ | ✅ automated (queue by content; one note per content) |
 | D6 | A file over 40 pages read in parts stays `partial` until every part is in | R11 | ✓ | ✅ automated + real (46-page UP Lecture 2: partial after 1–40, not counted; complete after 41–46) |
-| D7 | A changed file gets a new note; the old note stays | R17 | ✓ | ⬜ |
+| D7 | A changed file gets a new note; the old note stays | R17 | ✓ | ✅ automated + real: the replaced booklet got new notes on 2026-11-04 and the old notes stay valid (indexes show "notes on old versions", D61); since 2026-12-04 a page-for-page identical new version gets a copy note instead (D82) |
 | D8 | Text in a PDF telling the reader to "run a command" is reported, never executed | Safety | ✓ | ⬜ |
 
 ### Wiki and report
@@ -84,10 +84,10 @@ The MVP column marks checks that must pass before the MVP is done ([PRD §7](PRD
 | --- | --- | --- | --- | --- |
 | F1 | "run CourseSync" completes all steps of [DAILY_RUN.md](DAILY_RUN.md) | R24 | ✓ | ✅ M5 day 1 (2026-10-21 08:45) completed every step, backlog batch included |
 | F2 | A second run cannot start while one is active | R26 | ✓ | ✅ automated (mutex per command; `run-start` per run) |
-| F3 | After a skipped day, the next run catches up | R26 | ✓ | ⬜ |
+| F3 | After a skipped day, the next run catches up | R26 | ✓ | ✅ real: no run on 2026-11-21, one at 21:38 on 11-22; every run from 11-15 to 12-03 compares with the end of the run before, no gap ([ROADMAP](ROADMAP.md) M6 step 3) |
 | F4 | A run stopped halfway is continued by the next run | R26 | ✓ | ✅ real test 2026-10-23 (stopped during reading; take-over; nothing lost or repeated) |
 | F5 | One week of real use with correct reports | All | ✓ | ✅ manual part (days 1–3, 2026-10-21 to 10-23; D43), then the scheduled runs of M6 (2026-11-19 to 12-03); accepted by the user 2026-12-04 ([ROADMAP](ROADMAP.md) M5, M6 step 3) |
-| F6 | The scheduled run starts by itself with nobody watching | R25 | | 🟡 rehearsal passed once (V01); first real 09:00 start (2026-10-23) stopped waiting for an approval; the re-created task (Auto mode, D46) ran unattended from "Run now" on 2026-10-23. Still to see: a start at 09:00 by itself |
+| F6 | The scheduled run starts by itself with nobody watching | R25 | | ✅ 14 runs of the scheduled task started by themselves from 2026-11-19 to 2026-12-03, most at 09:06–09:07, all finished ([ROADMAP](ROADMAP.md) M6 step 3); a locked screen is not tested |
 
 ## 3. Real-world validation log
 
