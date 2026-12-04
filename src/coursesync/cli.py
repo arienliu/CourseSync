@@ -74,7 +74,7 @@ def main():
     school.add_argument("--resume-reviewed", metavar="REASON", help="Resume sources paused by a non-login failure after the user confirmed the cause is fixed")
     attended = sub.add_parser("school-attended", help="The user signs in in one visible window; every school page is checked in it (D49)")
     attended.add_argument("--config", default="config/sources.local.json")
-    attended.add_argument("--source", action="append", default=[], help="Default: every school page in the configuration")
+    attended.add_argument("--source", action="append", default=[], help="Default: every school page due today (run-sources)")
     attended.add_argument("--download-limit", type=int, default=100)
     attended.add_argument("--timeout", type=int, default=600, help="Seconds to wait for the sign-in")
     setup = sub.add_parser("school-setup", help="Find your courses on the portal and propose a config (one visible window; read-only towards the school)")
@@ -104,6 +104,8 @@ def main():
     folders.add_argument("--reason")
     clean = sub.add_parser("clean-staging", help="Delete temporary download copies that are already archived; dry run unless --apply")
     clean.add_argument("--apply", action="store_true", help="Actually delete (default: only show what would be deleted)")
+    runsrc = sub.add_parser("run-sources", help="The sources a run checks today; retired courses once a week (read-only)")
+    runsrc.add_argument("--config", default="config/sources.local.json")
     sub.add_parser("check-tools", help="Check that Poppler and LibreOffice are installed and found (read-only)")
     sub.add_parser("setup-check", help="Is this computer and folder ready? Problems with a reason_code and how to fix each (read-only)")
     sub.add_parser("support-info", help="A summary to paste into a problem report: versions, counts, reason codes; no names or paths (read-only)")
@@ -163,6 +165,9 @@ def main():
         elif args.command == "check-tools":
             from .tools import check_tools
             result = check_tools()
+        elif args.command == "run-sources":
+            from .retired import run_sources
+            result = run_sources(root, args.config)
         elif args.command == "setup-check":
             from .setup_check import setup_check
             result = setup_check(root)

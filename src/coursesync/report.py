@@ -10,7 +10,7 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from .common import Paths, Rejected, timestamp
-from . import courses, pages, retry, wiki
+from . import courses, pages, retired, retry, wiki
 
 WINDOW = 14   # days of "Coming up"
 REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}\.md$")
@@ -20,8 +20,9 @@ def local(value):
     return timestamp(value).astimezone().strftime("%Y-%m-%d %H:%M") if value else None
 
 
-def source_status(db, source, run_started, since, table=None):
-    """One source: was it checked in this run, how completely, and what changed since `since`."""
+def source_status(db, source, run_started, since, table=None, configured=None, today=None):
+    """One source: was it checked in this run, how completely, and what changed since `since`.
+    `configured` is the source as the registered configuration has it (for `retired`, M10)."""
     check = db.execute("SELECT * FROM source_checks WHERE source_id=? ORDER BY observed_from DESC LIMIT 1", (source["source_id"],)).fetchone()
     table = table or courses.of(db)
     course = table.folder(source["course_id"])
@@ -31,6 +32,15 @@ def source_status(db, source, run_started, since, table=None):
            "paused_reason": source["paused_reason"],
            "last_check": local(check["observed_from"]) if check else None,
            "checked_in_this_run": bool(check and run_started and check["observed_from"] >= run_started)}
+    # M10: a retired source is checked once a week. Whether today was its day is decided by its last check before this
+    # run, so a source checked in this run still counts as due. One not due today is not "not checked" (never partial).
+    configured, today = configured or {}, today or date.today()
+    # Only a complete check counts, so a failed weekly check is due again the next day (CLAUDE.md rule 2).
+    before = db.execute("SELECT max(observed_from) FROM source_checks WHERE source_id=? AND scan_state='complete'"
+                        + (" AND observed_from<?" if run_started else ""),
+                        (source["source_id"],) + ((run_started,) if run_started else ())).fetchone()[0]
+    out["retired"] = configured.get("retired") if retired.is_retired(configured, today) else None
+    out["due_today"] = retired.due(configured, retired.local_day(before), today)
     due_ok = False
     if check:
         gaps = sorted({g[0] for g in db.execute("SELECT code FROM check_gaps WHERE check_id=? AND resolved=0", (check["check_id"],))})
@@ -162,7 +172,9 @@ def report_status(root, since=None, now=None, pdf_pages=None):
         table = courses.of(db)
         window = run and run.get("window_from", run["started_at"])   # a take-over also counts the abandoned run's checks
         all_sources = db.execute("SELECT * FROM sources ORDER BY rowid").fetchall()
-        sources = [source_status(db, s, window, since, table) for s in all_sources]
+        configured = {s["source_id"]: s for s in (courses.registered(db) or {"sources": []})["sources"]}
+        today = retired.local_day(window) if window else moment.date()   # the run's day, as run-sources saw it at the start
+        sources = [source_status(db, s, window, since, table, configured.get(s["source_id"]), today) for s in all_sources]
         paused = paused_files(db, all_sources, table)
         held_items = [{**h, "source_id": s["source_id"]} for s in db.execute("SELECT source_id FROM sources WHERE kind='google_drive_folder'")
                       for h in held(db, s["source_id"])]

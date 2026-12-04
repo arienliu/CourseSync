@@ -289,15 +289,20 @@ def save_result(root, result, title):
 
 
 def school_sources(root, configuration_ref):
-    """Every school page in the configuration, in its order."""
-    return [s["source_id"] for s in parse(Paths(root).input(configuration_ref).read_bytes())["sources"] if s["kind"] == "polito_course"]
+    """Every school page due today, in the configuration's order: retired pages only once a week (M10, retired.py)."""
+    from .retired import run_sources
+    return run_sources(root, configuration_ref)["school"]
 
 
 def school_attended(root, configuration_ref, source_ids=(), *, download_limit=100, timeout=600):
     """D49: the user signs in in one visible window, then every page is checked in that same window.
     The sign-in at idp.polito.it lasts only while the window is open (D48), so nothing here opens a second one."""
-    source_ids = list(source_ids) or school_sources(root, configuration_ref)
-    if not source_ids or len(set(source_ids)) != len(source_ids): raise Rejected("school_source_selection_required")
+    if not source_ids and not (source_ids := school_sources(root, configuration_ref)):
+        if not any(s["kind"] == "polito_course" for s in parse(Paths(root).input(configuration_ref).read_bytes())["sources"]):
+            raise Rejected("school_source_selection_required")   # no school page in the configuration at all
+        raise Rejected("no_school_page_due_today")   # every page is retired and was checked less than a week ago
+    source_ids = list(source_ids)
+    if len(set(source_ids)) != len(source_ids): raise Rejected("school_source_selection_required")
     settings = [settings_for(root, configuration_ref, source) for source in source_ids]
     outcomes, warnings, stopped = [], [], None
     with SchoolBrowser(root, headless=False) as browser:
