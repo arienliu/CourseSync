@@ -29,7 +29,8 @@ class Response:
 class SchoolCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="coursesync-school-")
-        self.root = Path(self.temp.name) / "project"; self.root.mkdir()
+        self.base = Path(self.temp.name).resolve()   # macOS: the temp folder is under /var, a link to /private/var
+        self.root = self.base / "project"; self.root.mkdir()
         self.browser = SchoolBrowser(self.root, clock=lambda: "2026-10-19T10:00:00.000Z")
         self.browser.browser_error = RuntimeError
         self.calls = []
@@ -42,20 +43,20 @@ class SchoolCase(unittest.TestCase):
         self.browser.context = SimpleNamespace(request=SimpleNamespace(fetch=fetch))
 
     def test_profile_is_dedicated_and_external(self):
-        with patch.dict(os.environ, {"LOCALAPPDATA": str(Path(self.temp.name) / "local")}):
+        with patch("coursesync.system.app_data", return_value=self.base / "local"):   # LOCALAPPDATA, on any system
             profile = profile_directory(self.root)
             self.assertFalse(profile.is_relative_to(self.root))
             self.assertEqual(profile, profile_directory(self.root))
             self.assertEqual(profile.name, "school-profile")
 
     def test_refuse_unmarked_existing_profile(self):
-        local = Path(self.temp.name) / "local"
+        local = self.base / "local"
         (local / "CourseSync/school-profile").mkdir(parents=True)
-        with patch.dict(os.environ, {"LOCALAPPDATA": str(local)}), self.assertRaisesRegex(Rejected, "unowned_school_profile"):
+        with patch("coursesync.system.app_data", return_value=local), self.assertRaisesRegex(Rejected, "unowned_school_profile"):
             profile_directory(self.root)
 
     def test_refuse_profile_inside_project(self):
-        with patch.dict(os.environ, {"LOCALAPPDATA": str(self.root / "local")}), self.assertRaisesRegex(Rejected, "school_profile_must_be_external"):
+        with patch("coursesync.system.app_data", return_value=self.root / "local"), self.assertRaisesRegex(Rejected, "school_profile_must_be_external"):
             profile_directory(self.root)
 
     def test_list_address_pins_assignment_and_parent(self):
@@ -384,7 +385,7 @@ class AttendedCase(unittest.TestCase):
     """D49: one visible window, the user signs in, every school page is checked in that window."""
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="coursesync-attended-")
-        self.root = Path(self.temp.name) / "project"; (self.root / "config").mkdir(parents=True)
+        self.root = Path(self.temp.name).resolve() / "project"; (self.root / "config").mkdir(parents=True)
         cfg = {"sources": [{"source_id": key, "kind": "polito_course", "teaching_assignment_id": "100",
             "course_entry_url": "https://didattica.polito.it/pls/portal30/sviluppo.chiama_materia?incarico=100"}
             for key in ("one", "two", "three")] + [{"source_id": "drive", "kind": "google_drive_public_folder"}]}

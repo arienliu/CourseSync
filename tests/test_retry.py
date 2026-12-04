@@ -55,7 +55,7 @@ class RetryCase(unittest.TestCase):
 class CutOffCase(unittest.TestCase):
     """transport.download: a Drive transfer cut off mid-way is temporary, and its own partial bytes are not kept."""
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="cutoff-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="cutoff-")).resolve()   # macOS: /var is a link
 
     def tearDown(self):
         for f in sorted(self.dir.rglob("*"), reverse=True):

@@ -10,7 +10,7 @@
 
 | 项目 | 用途 | 说明 |
 | --- | --- | --- |
-| 一台 Windows 10/11 电脑 | 程序和脚本都是为 Windows 和 PowerShell 写的 | 不支持 Mac/Linux |
+| 一台 Windows 10/11 电脑 | 程序和脚本都是为 Windows 和 PowerShell 写的 | Mac 也许可以用，但**尚未测试**：见 [§12](#12-在-mac-上尚未测试)。不支持 Linux |
 | [Google Chrome](https://www.google.com/chrome/) | 用来登录学校门户网站 | 程序会打开一个独立的 Chrome 配置文件，不会碰你平时用的 Chrome |
 | [Python](https://www.python.org/downloads/windows/) 3.12 或更新版本 | 运行程序 | 已在 3.14 上测试。安装时勾选 **"Add python.exe to PATH"** |
 | [Git](https://git-scm.com/download/win) | 下载代码，之后也用它更新 | |
@@ -202,11 +202,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `reason_code` | 意思 | 怎么办 |
 | --- | --- | --- |
 | `synced_folder`、`reparse_path`、`folder_path_too_long`、`folder_path_long`、`folder_path_not_ascii`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive、Dropbox、Google Drive，或被移到 OneDrive 的桌面、文档），或者路径太长，或者路径里有带重音的字母 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
-| `not_windows`、`python_too_old` | CourseSync 需要 Windows 10/11 和 Python 3.12 或更新版本 | 安装新版 Python（第 0 步），删掉 `.venv` 文件夹，再运行一次 setup |
+| `system_not_supported`、`python_too_old` | CourseSync 需要 Windows 10/11 或 macOS（§12），以及 Python 3.12 或更新版本 | 安装新版 Python（第 0 步），删掉 `.venv` 文件夹，再运行一次 setup |
 | `playwright_not_installed`、`not_in_venv` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
-| `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口 |
+| `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口（Mac 上：终端窗口，§12） |
 | `chrome_not_found`、`school_chrome_launch_failed` | Chrome 没有装在 Windows 通常的位置，或者启动失败 | 用正常方式安装 Google Chrome，关掉还开着的 CourseSync Chrome 窗口，再试一次 |
 | `git_not_found` | 没有 Git（只在更新 CourseSync 时需要） | 安装 Git（第 0 步） |
+| `maybe_synced_by_icloud` | 在 Mac 上，文件夹位于"桌面"或"文稿"里，iCloud 可能会同步它们 | 把 CourseSync 重新克隆到 `~/CourseSync`（§12） |
+| `brew_not_found` | 在 Mac 上，`setup.sh` 需要 Homebrew 来安装 Poppler 和 LibreOffice | 从 brew.sh 安装 Homebrew，打开新的终端窗口，再运行一次 setup（§12） |
 | `low_disk_space` | 磁盘剩余空间不足 10 GB | 清理一些空间；一个学期的文件要占几 GB |
 | `local_appdata_unavailable`、`user_folder_not_ascii` | 找不到 Windows 的应用数据文件夹，或者你的用户文件夹名里有带重音的字母 | 用你自己的普通 PowerShell 窗口；如果之后登录失败，用 `support-info` 报告 |
 | `school_profile_busy` | 另一个 CourseSync 命令（或定时运行）正在使用学校窗口 | 等它结束后再试 |
@@ -239,3 +241,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。
+
+## 12. 在 Mac 上（尚未测试）
+
+CourseSync 已经有适用于 macOS 的代码（决定 D79、D80），但**还没有人在 Mac 上运行过它**。如果你来尝试，你就是第一位测试者：遇到任何停止，请报告它的 `reason_code` 和打印出来的内容（§10）。本指南的其余部分都相同，只有以下几点不同：
+
+- **第 0 步。** 先安装 [Homebrew](https://brew.sh)；然后用 `brew install python@3.13` 安装 Python，用 `xcode-select --install` 安装 Git。（也可以用 python.org 的 Python，但之后还要运行“应用程序”里它的文件夹中的 **Install Certificates.command**，否则 Drive 下载会失败。）Chrome 和 Claude 桌面应用照常安装。
+- **第 1 步。** 打开**终端**（Terminal，可用 Spotlight 搜索 *Terminal*），用 `cd ~` 进入你的个人文件夹，在那里克隆，这样项目就在 `~/CourseSync`。不要放在"桌面"或"文稿"里（iCloud 可能会同步它们），也不要放在 iCloud 云盘里。
+- **第 2 步。** 在这个文件夹里运行 `bash scripts/setup.sh`。它做的五个步骤和 `setup.ps1` 一样，并在询问你之后安装 Poppler（`brew install poppler`）和 LibreOffice（`brew install --cask libreoffice`）。
+- **所有命令。** 本指南里写 `.\.venv\Scripts\python.exe` 的地方，请输入 `.venv/bin/python`；路径用 `/` 而不是 `\`。
+- **学校窗口**的配置文件夹在 `~/Library/Application Support/CourseSync/school-profile`（Windows 上是 `%LOCALAPPDATA%\CourseSync\school-profile`）。
+- **第 6 步。** Mac 上的 Claude 桌面应用里，计划任务的用法相同；任务开始时 Mac 必须处于唤醒状态。
+- **第 7 步。** 要使用 Obsidian，请运行一次 `bash scripts/setup-obsidian-vault.sh`，而不是 PowerShell 脚本。

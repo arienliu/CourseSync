@@ -1,4 +1,5 @@
 """`setup-check` (M9 step 1): each problem a new computer can have gives a reason code and a fix."""
+import os
 import shutil
 import sys
 import tempfile
@@ -18,7 +19,7 @@ ALL_TOOLS = {"pdfinfo": True, "pdftoppm": True, "soffice": True}
 
 class SetupCheckCase(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="setup-check-"))
+        self.root = Path(tempfile.mkdtemp(prefix="setup-check-")).resolve()   # macOS: /var is a link
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.folder, self.tools, self.chrome = dict(GOOD_FOLDER), dict(ALL_TOOLS), True
         for target, value in ((sc.support, "folder"), (sc.support, "tools"), (sc.support, "chrome")):
@@ -46,6 +47,7 @@ class SetupCheckCase(unittest.TestCase):
         (self.root / "config/sources.local.json").write_text("{}", encoding="utf-8")
         self.assertIn("run CourseSync", self.check()["next"])
 
+    @unittest.skipUnless(os.name == "nt", "winget (macOS: test_system)")
     def test_missing_tools_are_listed_once_per_package(self):
         self.tools = {"pdfinfo": False, "pdftoppm": False, "soffice": False}
         out = self.check()
@@ -60,6 +62,7 @@ class SetupCheckCase(unittest.TestCase):
         out = self.check()
         self.assertEqual(out["missing_tools"], []); self.assertIn("COURSESYNC_SOFFICE", out["problems"][0]["fix"])
 
+    @unittest.skipUnless(os.name == "nt", "Windows paths")
     def test_folder_problems(self):
         self.folder["inside_onedrive"] = True
         self.assertEqual(self.codes(), ["synced_folder"])
@@ -105,6 +108,9 @@ class SetupCheckCase(unittest.TestCase):
         codes = set(re.findall(r'problem\("([a-z_]+)"', Path(sc.__file__).read_text(encoding="utf-8")))
         script = (root / "scripts/setup.ps1").read_text(encoding="ascii")   # ASCII only: PowerShell 5.1 (see its header)
         codes |= set(re.findall(r'Stop-Setup "([a-z_]+)"', script))
+        mac = (root / "scripts/setup.sh").read_text(encoding="utf-8")   # M12: the macOS setup's own codes too
+        codes |= set(re.findall(r'stop_setup "([a-z_]+)"', mac))
+        self.assertIn("brew_not_found", codes)
         self.assertGreaterEqual(len(codes), 20)
         for guide in ("GETTING_STARTED.md", "GETTING_STARTED.zh-CN.md"):
             text = (root / "docs" / guide).read_text(encoding="utf-8")

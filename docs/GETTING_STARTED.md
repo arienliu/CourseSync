@@ -10,7 +10,7 @@ This guide takes you from nothing to your first CourseSync run. It is for any Po
 
 | Thing | Why | Notes |
 | --- | --- | --- |
-| A Windows 10/11 computer | The program and its scripts are written for Windows and PowerShell | Mac/Linux are not supported |
+| A Windows 10/11 computer | The program and its scripts are written for Windows and PowerShell | A Mac may work but is **not yet tested**: see [§12](#12-on-a-mac-not-yet-tested). Linux is not supported |
 | [Google Chrome](https://www.google.com/chrome/) | Used to sign in to the school portal | The program opens its own separate Chrome profile; your normal Chrome is never touched |
 | [Python](https://www.python.org/downloads/windows/) 3.12 or newer | Runs the program | Tested with 3.14. In the installer, tick **"Add python.exe to PATH"** |
 | [Git](https://git-scm.com/download/win) | Downloads the code and lets you update it later | |
@@ -202,11 +202,13 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `reason_code` | What it means | What to do |
 | --- | --- | --- |
 | `synced_folder`, `reparse_path`, `folder_path_too_long`, `folder_path_long`, `folder_path_not_ascii`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, Dropbox, Google Drive, a Desktop or Documents moved to OneDrive), its path is too long, or it has letters with accents | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
-| `not_windows`, `python_too_old` | CourseSync needs Windows 10/11 and Python 3.12 or newer | Install a newer Python (step 0), delete the `.venv` folder, and run setup again |
+| `system_not_supported`, `python_too_old` | CourseSync needs Windows 10/11 or macOS (§12), and Python 3.12 or newer | Install a newer Python (step 0), delete the `.venv` folder, and run setup again |
 | `playwright_not_installed`, `not_in_venv` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
-| `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window |
+| `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window (on a Mac: Terminal window, §12) |
 | `chrome_not_found`, `school_chrome_launch_failed` | Chrome is not installed where Windows normally puts it, or could not be started | Install Google Chrome in the normal way, close any CourseSync Chrome window that is still open, and try again |
 | `git_not_found` | Git is missing (only needed to update CourseSync) | Install Git (step 0) |
+| `maybe_synced_by_icloud` | On a Mac, the folder is inside Desktop or Documents, which iCloud may sync | Clone CourseSync again into `~/CourseSync` (§12) |
+| `brew_not_found` | On a Mac, `setup.sh` needs Homebrew to install Poppler and LibreOffice | Install Homebrew from brew.sh, open a new Terminal window, and run setup again (§12) |
 | `low_disk_space` | Less than 10 GB free on the drive | Free some space; a semester's files take a few GB |
 | `local_appdata_unavailable`, `user_folder_not_ascii` | Windows' app-data folder is missing, or your user folder has letters with accents | Use a normal PowerShell window as yourself; if signing in later fails, report it with `support-info` |
 | `school_profile_busy` | Another CourseSync command (or a scheduled run) is using the school window | Wait until it has finished, then try again |
@@ -239,3 +241,15 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `storage_or_contract_error`, anything else | Something unexpected | Report it with `support-info` (§10) |
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).
+
+## 12. On a Mac (not yet tested)
+
+CourseSync has code for macOS (decisions D79, D80), but **nobody has run it on a Mac yet**. If you try it, you are its first tester: report every stop with its `reason_code` and what was printed (§10). Everything else in this guide is the same; only these things differ:
+
+- **Step 0.** Install [Homebrew](https://brew.sh) first; then Python with `brew install python@3.13`, and Git with `xcode-select --install`. (Python from python.org works too, but then also run **Install Certificates.command** in its folder in Applications, or Drive downloads fail.) Chrome and the Claude desktop app are installed as usual.
+- **Step 1.** Open **Terminal** (Spotlight: type *Terminal*), go to your home folder with `cd ~`, and clone there, so the project is `~/CourseSync`. Not inside Desktop or Documents (iCloud may sync them) or iCloud Drive.
+- **Step 2.** In that folder run `bash scripts/setup.sh`. It does the same five steps as `setup.ps1`, and installs Poppler (`brew install poppler`) and LibreOffice (`brew install --cask libreoffice`) after asking.
+- **Every command.** Where this guide writes `.\.venv\Scripts\python.exe`, type `.venv/bin/python`; paths use `/` instead of `\`.
+- **The school window** keeps its profile in `~/Library/Application Support/CourseSync/school-profile` (on Windows: `%LOCALAPPDATA%\CourseSync\school-profile`).
+- **Step 6.** Scheduled tasks work the same in the Claude desktop app on a Mac; the Mac must be awake when the task starts.
+- **Step 7.** For Obsidian, run `bash scripts/setup-obsidian-vault.sh` once instead of the PowerShell script.

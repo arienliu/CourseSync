@@ -17,7 +17,7 @@ Why: to know what the assignments are and what they require, and to prepare for 
 
 ## What you need
 
-- **Windows 10 or 11.** Mac and Linux are not supported yet.
+- **Windows 10 or 11.** macOS has code but is not yet tested ([guide §12](docs/GETTING_STARTED.md#12-on-a-mac-not-yet-tested)); Linux is not supported.
 - **Google Chrome**, **Python** 3.12 or newer and **Git**, all free.
 - **Your own PoliTo account.**
 - **Claude Code with a paid Claude plan, one per person.** Claude does the reading, and each student runs CourseSync with their own plan. Without it, CourseSync still downloads and archives everything, but nothing is read. A first full semester uses a large part of a plan's usage limits ([what reading costs](docs/GETTING_STARTED.md#8-what-reading-costs)).

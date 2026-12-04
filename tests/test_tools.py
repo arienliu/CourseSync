@@ -50,11 +50,13 @@ class FindCase(unittest.TestCase):
             for c in reversed(ctx): c.__exit__(None, None, None)
             tools.find.cache_clear()
 
+    @unittest.skipUnless(os.name == "nt", "Windows install folders and winget (macOS: test_system)")
     def test_winget_poppler_newest_version(self):
         self.exe("local", "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_Source_x", "poppler-25.07.0", "Library", "bin", "pdfinfo.exe")
         new = self.exe("local", "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_Source_x", "poppler-26.09.0", "Library", "bin", "pdfinfo.exe")
         self.assertEqual(self.run_isolated(lambda: tools.find("pdfinfo")), new)
 
+    @unittest.skipUnless(os.name == "nt", "Windows install folders and winget (macOS: test_system)")
     def test_libreoffice_in_program_files(self):
         lo = self.exe("pf", "LibreOffice", "program", "soffice.com")
         self.assertEqual(self.run_isolated(lambda: tools.find("soffice")), lo)
@@ -66,6 +68,7 @@ class FindCase(unittest.TestCase):
             self.run_isolated(lambda: tools.find("pdfinfo"), COURSESYNC_PDFINFO=str(self.dir / "nothing.exe"))
         self.assertEqual(e.exception.code, "tool_missing")
 
+    @unittest.skipUnless(os.name == "nt", "Windows install folders and winget (macOS: test_system)")
     def test_missing_tool_says_how_to_install(self):
         with self.assertRaises(Rejected) as e:
             self.run_isolated(lambda: tools.require("soffice"))

@@ -39,15 +39,24 @@ def unix_process_birth(pid):
             return Path(f"/proc/{int(pid)}/stat").read_text().split()[21]
         except FileNotFoundError:
             return None
-    try:
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10,
-                             env={**os.environ, "LC_ALL": "C"})
+    try:   # the state too (a zombie has ended), and the start in UTC (a changed time zone must not change it)
+        out = subprocess.run(["ps", "-o", "stat=,lstart=", "-p", str(int(pid))], capture_output=True, text=True,
+                             timeout=10, env={**os.environ, "LC_ALL": "C", "TZ": "UTC"})
     except (OSError, subprocess.TimeoutExpired):
         raise Rejected("process_identity_unobservable") from None
-    started = " ".join(out.stdout.split())
-    if out.returncode != 0 or not started:
+    words = out.stdout.split()
+    if out.returncode == 1 and not words and not out.stderr.strip():
         return None   # ps answers 1 and nothing when there is no such process
-    return started
+    if out.returncode != 0 or len(words) < 2:
+        raise Rejected("process_identity_unobservable")   # ps could not look (blocked, or an unknown answer): never "gone"
+    if words[0].startswith("Z"):
+        return None   # ended, not yet collected by its parent
+    return " ".join(words[1:])
+
+
+def venv_python():
+    """The command that runs the project's Python, as the user types it."""
+    return r".\.venv\Scripts\python.exe" if WINDOWS else ".venv/bin/python"
 
 
 def new_window():

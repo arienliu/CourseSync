@@ -44,7 +44,7 @@ Steps 2 and 3 run one after the other (V31). After the backlog is done, a normal
 
 ### 2.1 The commands, in order
 
-Claude runs these from the project folder (`py` below stands for `.\.venv\Scripts\python.exe scripts/coursesync.py`). Each prints JSON; Claude reads it before going on.
+Claude runs these from the project folder (`py` below stands for `.\.venv\Scripts\python.exe scripts/coursesync.py`; on a Mac, `.venv/bin/python scripts/coursesync.py`, M12). Each prints JSON; Claude reads it before going on.
 
 1. `py run-start` — if it answers `run_already_active`, stop and tell the user (use `--take-over` only when the user confirms the other run is gone).
    Then `py run-sources` (read-only): the sources this run checks today, as lists `school`, `drive` and `mail`. A course the user retired (setting `retired`, M10) is checked once a week, not every day; its list entry `retired` says when it is next due. Skip a step whose list is empty.

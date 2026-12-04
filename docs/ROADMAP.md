@@ -21,7 +21,7 @@ The project is built in small milestones. Each ends with something that really w
 | M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
 | M10 | A new semester: add the new courses, retire the finished ones | ✅ Done 2026-12-04 on synthetic data: retired courses checked weekly (`run-sources`, D72), `course-retire` and `config-update --accept-proposal` (D73), the report's retire suggestion (D74), a year rehearsal test, guide §6.1. Not yet tried on the real portal at a semester change |
 | M11 | No hand-editing: the Drive folder and teachers by command | ✅ 2026-12-04 (`drive-add`, `teacher-add`, `teacher-remove` D76; co-lecturers and tutors from the course guide D77; `course-add`, `source-remove` D78) |
-| M12 | Mac support | 🟡 Approved 2026-12-04; step 1 done (`system.py`, D79); the Mac side stays untested until a Mac user tries it |
+| M12 | Mac support | 🟡 Built 2026-12-04 (`system.py` D79; `setup.sh`, guide §12 D80); waits for a Mac user to test it (like M8) |
 
 ## M1 — Ledger and file import ✅
 
@@ -288,8 +288,8 @@ Why: a hand edit can drop a hand-in folder (other students' uploads would be col
 Already fine on a Mac: hard links (library), the no-replace file write, Chrome through Playwright, the Claude desktop app's scheduled task.
 
 1. ✅ 2026-12-04 (D79) **A platform layer** (`system.py`, since Python already has a `platform`): the profile folder, the crash check and the tool search per system; Windows behaviour unchanged, proved by the existing tests. Testable here.
-2. **`setup.sh` and `setup-check` on macOS.** Written here; **untested until a Mac user tries it** (like M8's testers).
-3. **Both guides with Mac steps** (Terminal commands next to PowerShell ones).
+2. ✅ 2026-12-04 (D80) **`setup.sh` and `setup-check` on macOS** (and `setup-obsidian-vault.sh`). Written here; **untested until a Mac user tries it** (like M8's testers).
+3. ✅ 2026-12-04 (D80) **Both guides with Mac steps**: one section, §12 *On a Mac (not yet tested)*, with what differs at each step, and the §11 rows.
 
 **Done when:** all tests pass on Windows unchanged, and one Mac user installs from a clean clone and runs `school-check` and `drive-check`. Until then the Mac support is marked "not yet tested".
 

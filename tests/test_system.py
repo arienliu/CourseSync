@@ -45,29 +45,49 @@ class MacCase(unittest.TestCase):
                 tools.require("soffice")
         self.assertIn("brew install --cask libreoffice , open a new Terminal window", e.exception.detail)
 
-    def ps(self, returncode, stdout):
-        return mock.patch.object(system.subprocess, "run", return_value=subprocess.CompletedProcess([], returncode, stdout, ""))
+    def ps(self, returncode, stdout, stderr=""):
+        return mock.patch.object(system.subprocess, "run", return_value=subprocess.CompletedProcess([], returncode, stdout, stderr))
 
     def test_process_birth_with_ps(self):
         no_proc = mock.patch.object(system.Path, "exists", return_value=False)   # a Mac has no /proc
-        with no_proc, self.ps(0, "Thu Dec  3 09:06:01 2026\n") as run:
-            self.assertEqual(system.unix_process_birth(123), "Thu Dec 3 09:06:01 2026")
-            self.assertEqual(run.call_args.args[0], ["ps", "-o", "lstart=", "-p", "123"])
-            self.assertEqual(run.call_args.kwargs["env"]["LC_ALL"], "C")   # the same text whatever the user's language
+        with no_proc, self.ps(0, "Ss   Thu Dec  3 08:06:01 2026\n") as run:
+            self.assertEqual(system.unix_process_birth(123), "Thu Dec 3 08:06:01 2026")
+            self.assertEqual(run.call_args.args[0], ["ps", "-o", "stat=,lstart=", "-p", "123"])
+            env = run.call_args.kwargs["env"]   # the same text whatever the user's language and time zone
+            self.assertEqual((env["LC_ALL"], env["TZ"]), ("C", "UTC"))
         with no_proc, self.ps(1, ""):
             self.assertIsNone(system.unix_process_birth(123))   # gone
+        with no_proc, self.ps(0, "Z    Thu Dec  3 08:06:01 2026\n"):
+            self.assertIsNone(system.unix_process_birth(123))   # a zombie has ended
+        for answer in ((1, "", "ps: Operation not permitted"), (0, "garbled"), (2, "")):
+            with no_proc, self.ps(*answer), self.assertRaisesRegex(Rejected, "process_identity_unobservable"):
+                system.unix_process_birth(123)   # ps could not look: never taken as "gone"
         with no_proc, mock.patch.object(system.subprocess, "run", side_effect=OSError):
             with self.assertRaisesRegex(Rejected, "process_identity_unobservable"):
                 system.unix_process_birth(123)
 
     def test_the_school_profile_goes_to_application_support(self):
         from coursesync import school
-        home = Path(tempfile.mkdtemp())
+        home = Path(tempfile.mkdtemp()).resolve()   # macOS: /var is a link to /private/var
         self.addCleanup(lambda: __import__("shutil").rmtree(home, ignore_errors=True))
         project = home / "CourseSync"; project.mkdir()
         with as_mac(), mock.patch.object(Path, "home", return_value=home):
             profile = school.profile_directory(project)
         self.assertEqual(profile, (home / "Library" / "Application Support" / "CourseSync" / "school-profile").resolve())
+
+
+    def test_setup_check_on_a_mac(self):
+        from coursesync import setup_check as sc, support
+        home = Path(tempfile.mkdtemp()).resolve(); self.addCleanup(lambda: __import__("shutil").rmtree(home, ignore_errors=True))
+        project = home / "Documents" / "CourseSync"; project.mkdir(parents=True)
+        with as_mac(), mock.patch.object(Path, "home", return_value=home),                 mock.patch.object(support, "tools", return_value={"pdfinfo": False, "pdftoppm": False, "soffice": True}),                 mock.patch.object(support, "chrome", return_value={"chrome_found": True, "school_profile_exists": False}):
+            result = sc.setup_check(project)
+        codes = {p["reason_code"] for p in result["problems"] + result["warnings"]}
+        self.assertNotIn("system_not_supported", codes); self.assertNotIn("local_appdata_unavailable", codes)
+        self.assertIn("maybe_synced_by_icloud", codes)
+        self.assertEqual(result["missing_tools"], [{"package": "Poppler", "install": "brew install poppler", "brew_args": "poppler"}])
+        with as_mac():
+            self.assertEqual(system.venv_python(), ".venv/bin/python")   # what the fixes and "next" tell a Mac user
 
 
 if __name__ == "__main__": unittest.main()

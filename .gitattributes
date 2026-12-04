@@ -1,0 +1,2 @@
+# Shell scripts run on macOS (M12): always LF line endings, whatever the Git settings of the computer that commits them.
+*.sh text eol=lf
