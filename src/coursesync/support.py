@@ -22,7 +22,9 @@ from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 from .common import Rejected, sha
+from .tools import which
 
+NAMES = {"courses.py"}   # course IDs and wiki folder names: from these files only the codes given to Rejected(...)
 CODE = re.compile(r"[a-z][a-z0-9_]{1,63}")
 HTTP = re.compile(r"(school_)?http_\d{3}")      # "school_http_" + status (school.py), "http_" + status
 ADMISSION = "download_admission_"               # + a Rejected code (school_runtime.py, drive_runtime.py)
@@ -38,6 +40,9 @@ def known_codes():
     found = set()
     for path in Path(__file__).resolve().parent.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if path.name in NAMES:
+                is_code = isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Rejected" and node.args
+                node = node.args[0] if is_code else None
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and CODE.fullmatch(node.value):
                 found.add(node.value)
     return frozenset(found)
@@ -70,14 +75,17 @@ def ascii_only(text):
 
 
 def git(root, *args):
+    program = which("git")   # its full path: never a git.exe in the current folder
+    if program is None:
+        return None
     # --no-optional-locks: `git status` would otherwise refresh (write) .git/index
-    done = subprocess.run(["git", "--no-optional-locks", "-C", str(root), *args], capture_output=True, text=True, timeout=20,
+    done = subprocess.run([program, "--no-optional-locks", "-C", str(root), *args], capture_output=True, text=True, timeout=20,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return done.stdout.strip() if done.returncode == 0 else None
 
 
 def version(root):
-    if shutil.which("git") is None:
+    if which("git") is None:
         return {"git_found": False}
     changed = git(root, "status", "--porcelain", "--untracked-files=no")
     return {"git_found": True, "commit": git(root, "rev-parse", "--short", "HEAD"),

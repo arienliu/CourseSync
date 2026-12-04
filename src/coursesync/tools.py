@@ -4,18 +4,23 @@
   `pdftotext` and `pdftoppm` compare pages to find near-copies of files already read (copy-check, D82).
 - LibreOffice: `soffice` converts Word, PowerPoint and old Excel files (prepare).
 
-Each is looked for, in this order: its environment variable (COURSESYNC_PDFINFO, …), the system path, then the usual
-install folders (winget's Poppler folder, Program Files, and `D:\\Apps`, where the author keeps them). A missing tool
-stops the command with `tool_missing` and the install command; it is never recorded as a file that could not be read.
-`check-tools` lists what was found.
+Each is looked for, in this order: its environment variable (COURSESYNC_PDFINFO, …), the folder of another Poppler
+program whose variable is set (Poppler ships them together), the system path (never the current folder), then the usual
+install folders (winget's Poppler folder, Program Files, and `D:\\Apps`, where the author keeps them: to be dropped once the
+author's computer sets COURSESYNC_SOFFICE instead). A missing tool stops the command with `tool_missing` and the
+install command; it is never recorded as a file that could not be read. `check-tools` lists what was found.
 """
 import glob
 import os
+import re
 import shutil
 from functools import lru_cache
 from pathlib import Path
 from . import system
 from .common import Rejected
+
+# Windows looks in the current folder before the path; a program planted there must never be run (also for `git`).
+os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
 
 POPPLER = "winget install --id oschwartz10612.Poppler --exact"
 LIBREOFFICE = "winget install --id TheDocumentFoundation.LibreOffice --exact"
@@ -63,8 +68,21 @@ def places(name):
             found += [os.path.join(pf, "WinGet", "Links", exe),
                       os.path.join(pf, "WinGet", "Packages", "oschwartz10612.Poppler_*", "poppler-*", "Library", "bin", exe),
                       os.path.join(pf, "poppler*", "Library", "bin", exe), os.path.join(pf, "poppler*", "bin", exe)]
-        return found + [os.path.join(r"C:\poppler*", "Library", "bin", exe), os.path.join(r"D:\Apps\Poppler", "poppler-*", "Library", "bin", exe)]
+        return found + [os.path.join(r"D:\Apps\Poppler", "poppler-*", "Library", "bin", exe)]   # the author's folder (see the docstring)
     return [os.path.join(pf, "LibreOffice", "program", exe) for pf in program_files] + [os.path.join(r"D:\Apps\LibreOffice", "program", exe)]
+
+
+def which(program):
+    """The program on the system path, or None; never one in the current folder (it could have been put there)."""
+    found = shutil.which(program)
+    if found and Path(found).resolve().parent == Path.cwd().resolve():
+        return None
+    return found
+
+
+def version_order(path):
+    """Sort key that reads numbers as numbers: poppler-25.07.0 is newer than poppler-9.0.0."""
+    return [(0, int(part)) if part.isdigit() else (1, part.lower()) for part in re.split(r"(\d+)", path)]
 
 
 @lru_cache(maxsize=None)
@@ -76,11 +94,17 @@ def find(name):
         if not Path(chosen).is_file():
             raise Rejected("tool_missing", f"{spec['env']} is set to {chosen}, which does not exist")
         return chosen
-    on_path = shutil.which(exe(name))
+    for other, spec_other in TOOLS.items():   # e.g. pdftotext next to the pdfinfo that COURSESYNC_PDFINFO points to
+        set_to = os.environ.get(spec_other["env"])
+        if other != name and spec_other["package"] == spec["package"] and set_to and Path(set_to).is_file():
+            sibling = Path(set_to).parent / exe(name)
+            if sibling.is_file():
+                return str(sibling)
+    on_path = which(exe(name))
     if on_path:
         return on_path
     for pattern in places(name):
-        hits = sorted(glob.glob(pattern), reverse=True)   # newest version folder first
+        hits = sorted(glob.glob(pattern), key=version_order, reverse=True)   # newest version folder first
         if hits and Path(hits[0]).is_file():
             return hits[0]
     return None

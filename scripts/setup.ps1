@@ -14,6 +14,7 @@ param([switch]$Yes)
 
 $ErrorActionPreference = "Continue"   # pip and winget write notices to stderr; each step checks $LASTEXITCODE instead
 $env:PYTHONUTF8 = "1"                 # Python's piped output in UTF-8, whatever the Windows language
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }   # ...and read as UTF-8 (paths with accents)
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $root      # Pop-Location in Stop-Setup and at the end: the caller's folder is left as it was
 $venvPy = Join-Path $root ".venv\Scripts\python.exe"
@@ -50,7 +51,7 @@ if (Test-Path -LiteralPath $venvPy) {
     Write-Host "ok    .venv is already there"
 } else {
     if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
-        Stop-Setup "python_not_found" "Install Python 3.12 or newer from https://www.python.org/downloads/windows/ (tick 'Add python.exe to PATH'), open a new PowerShell window, and run setup again"
+        Stop-Setup "python_not_found" "Install Python 3.12 or newer from https://www.python.org/downloads/windows/ (tick 'Add python.exe to PATH'), open a new PowerShell window, and run setup again. A Python from the Microsoft Store has no 'py' launcher: use the python.org installer"
     }
     # The newest suitable Python, not just py's default (which may be an older one).
     $chosen = $null
@@ -90,7 +91,7 @@ Show-Step "4/5 Poppler and LibreOffice"
 $missing = @($check.missing_tools)
 if ($missing.Count -gt 0) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Stop-Setup "winget_not_found" "Install 'App Installer' from the Microsoft Store (it brings winget), or install Poppler and LibreOffice by hand and set COURSESYNC_PDFINFO, COURSESYNC_PDFTOPPM and COURSESYNC_SOFFICE (guide step 2)"
+        Stop-Setup "winget_not_found" "Install 'App Installer' from the Microsoft Store (it brings winget), or install Poppler and LibreOffice by hand and set COURSESYNC_PDFINFO, COURSESYNC_PDFTOPPM, COURSESYNC_PDFTOTEXT and COURSESYNC_SOFFICE (guide step 2)"
     }
     foreach ($tool in $missing) {
         $answer = "n"
@@ -105,7 +106,7 @@ if ($missing.Count -gt 0) {
         Write-Host "      winget may ask you to accept its terms: answer Y"
         & winget install --id $tool.winget_id --exact --source winget
         if ($LASTEXITCODE -eq -1978335189) {   # winget: already installed, nothing to upgrade
-            Stop-Setup "tool_missing" "winget says $($tool.package) is already installed, but in a folder CourseSync doesn't know: set its path in COURSESYNC_PDFINFO and COURSESYNC_PDFTOPPM (Poppler) or COURSESYNC_SOFFICE (LibreOffice), as guide step 2 says"
+            Stop-Setup "tool_missing" "winget says $($tool.package) is already installed, but in a folder CourseSync doesn't know: set its path in COURSESYNC_PDFINFO, COURSESYNC_PDFTOPPM and COURSESYNC_PDFTOTEXT (Poppler) or COURSESYNC_SOFFICE (LibreOffice), as guide step 2 says"
         }
         if ($LASTEXITCODE -ne 0) { Write-Host "      winget ended with code $LASTEXITCODE; checking again" -ForegroundColor Yellow }
     }

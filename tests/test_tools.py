@@ -18,7 +18,7 @@ import test_reading
 
 TEST_ROOT = ROOT / "data" / "m1-tests"
 TEST_ROOT.mkdir(parents=True, exist_ok=True)
-NO_ENV = {k: "" for k in ("COURSESYNC_PDFINFO", "COURSESYNC_PDFTOPPM", "COURSESYNC_SOFFICE")}
+NO_ENV = {k: "" for k in ("COURSESYNC_PDFINFO", "COURSESYNC_PDFTOPPM", "COURSESYNC_PDFTOTEXT", "COURSESYNC_SOFFICE")}
 
 
 class FindCase(unittest.TestCase):
@@ -67,6 +67,31 @@ class FindCase(unittest.TestCase):
         with self.assertRaises(Rejected) as e:
             self.run_isolated(lambda: tools.find("pdfinfo"), COURSESYNC_PDFINFO=str(self.dir / "nothing.exe"))
         self.assertEqual(e.exception.code, "tool_missing")
+
+    def test_pdftotext_next_to_the_pdfinfo_set_by_hand(self):
+        info = self.exe("custom", tools.exe("pdfinfo")); text = self.exe("custom", tools.exe("pdftotext"))
+        self.assertEqual(self.run_isolated(lambda: tools.find("pdftotext"), COURSESYNC_PDFINFO=info), text)
+        mine = self.exe("other", tools.exe("pdftotext"))   # its own variable still wins
+        self.assertEqual(self.run_isolated(lambda: tools.find("pdftotext"), COURSESYNC_PDFINFO=info, COURSESYNC_PDFTOTEXT=mine), mine)
+
+    @unittest.skipUnless(os.name == "nt", "Windows install folders and winget (macOS: test_system)")
+    def test_version_folders_sort_by_number(self):
+        new = self.exe("local", "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_Source_x", "poppler-25.07.0", "Library", "bin", "pdfinfo.exe")
+        self.exe("local", "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_Source_x", "poppler-9.0.0", "Library", "bin", "pdfinfo.exe")
+        self.assertEqual(self.run_isolated(lambda: tools.find("pdfinfo")), new)   # as text, "9" would come after "2"
+        self.assertGreater(tools.version_order("poppler-25.07.0"), tools.version_order("poppler-9.0.0"))
+
+    def test_a_program_in_the_current_folder_is_never_chosen(self):
+        here = self.dir / "cwd"; planted = Path(self.exe("cwd", tools.exe("pdfinfo"))); planted.chmod(0o755)
+        empty = self.dir / "empty"; empty.mkdir()
+        before = os.getcwd(); os.chdir(here)
+        try:
+            for path in (str(empty), os.curdir):   # Windows' own current-folder search, and "." written in PATH
+                with patch.dict(os.environ, {**NO_ENV, "PATH": path}), patch.object(tools, "places", return_value=[]):
+                    tools.find.cache_clear()
+                    self.assertIsNone(tools.find("pdfinfo"), path)
+        finally:
+            os.chdir(before); tools.find.cache_clear()
 
     @unittest.skipUnless(os.name == "nt", "Windows install folders and winget (macOS: test_system)")
     def test_missing_tool_says_how_to_install(self):

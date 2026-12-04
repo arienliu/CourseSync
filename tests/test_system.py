@@ -52,7 +52,7 @@ class MacCase(unittest.TestCase):
         no_proc = mock.patch.object(system.Path, "exists", return_value=False)   # a Mac has no /proc
         with no_proc, self.ps(0, "Ss   Thu Dec  3 08:06:01 2026\n") as run:
             self.assertEqual(system.unix_process_birth(123), "Thu Dec 3 08:06:01 2026")
-            self.assertEqual(run.call_args.args[0], ["ps", "-o", "stat=,lstart=", "-p", "123"])
+            self.assertEqual(run.call_args.args[0], ["ps", "-o", "stat=", "-o", "lstart=", "-p", "123"])
             env = run.call_args.kwargs["env"]   # the same text whatever the user's language and time zone
             self.assertEqual((env["LC_ALL"], env["TZ"]), ("C", "UTC"))
         with no_proc, self.ps(1, ""):

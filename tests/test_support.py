@@ -13,6 +13,7 @@ from coursesync.common import uid
 import test_reading
 
 PLANTED = "Mario_Rossi_tesi_finale.pdf"   # a name in a gap reference, the kind of text that must never be printed
+COURSE_ID = "studio_c_aud"                # a course ID written in courses.py: in the source, but not a reason code
 
 
 class SupportInfoCase(unittest.TestCase):
@@ -27,6 +28,7 @@ class SupportInfoCase(unittest.TestCase):
         db.execute("INSERT INTO check_gaps VALUES(?,?,?,?,0)", (uid("G"), check, "capability", PLANTED))
         db.execute("INSERT INTO check_gaps VALUES(?,?,?,?,0)", (uid("G"), check, "Prof. Bianchi", "x"))
         db.execute("INSERT INTO check_gaps VALUES(?,?,?,?,0)", (uid("G"), check, "verdi", "y"))
+        db.execute("INSERT INTO check_gaps VALUES(?,?,?,?,0)", (uid("G"), check, COURSE_ID, "z"))   # a word in courses.py
         db.execute("UPDATE sources SET paused_reason='gruppo_rossi' WHERE source_id='example_geomatics'")
         db.execute("UPDATE collection_attempts SET error_code='tesi_finale' WHERE check_id=?", (check,))
         task = db.execute("SELECT t.task_id FROM tasks t JOIN candidates c ON c.candidate_id=t.download_candidate_id "
@@ -50,7 +52,7 @@ class SupportInfoCase(unittest.TestCase):
     def test_nothing_personal_or_identifying_is_printed(self):
         text = json.dumps(self.info(), ensure_ascii=False)
         db = self.c.l.db
-        secrets = {PLANTED, "Bianchi", "Rossi", "rossi", "verdi", "Verdi", "tesi_finale", "neri", "bianchi",
+        secrets = {PLANTED, COURSE_ID, "Bianchi", "Rossi", "rossi", "verdi", "Verdi", "tesi_finale", "neri", "bianchi",
                    str(self.c.root), self.c.root.name}
         secrets |= {r[0] for r in db.execute("SELECT source_id FROM sources")}
         secrets |= {r[0] for r in db.execute("SELECT course_id FROM sources")}
@@ -88,9 +90,10 @@ class SupportInfoCase(unittest.TestCase):
 
     def test_only_the_programs_own_codes_pass(self):
         for value in ("network_unavailable", "school_request_failed", "authentication", "school_http_403", "http_503",
-                      "download_admission_file_limit"):
+                      "download_admission_file_limit", "course_table_missing"):   # the last one is from courses.py
             self.assertEqual(support.code(value), value)
-        for value in ("rossi", "mario_rossi", "download_admission_rossi", "school_http_rossi", "Rossi", 5, ""):
+        for value in ("rossi", "mario_rossi", "download_admission_rossi", "school_http_rossi", "Rossi", 5, "",
+                      COURSE_ID, "geomatics", "aud", "physics"):   # course IDs and wiki folders in courses.py
             self.assertEqual(support.code(value), "other", value)
         self.assertIsNone(support.code(None))
 

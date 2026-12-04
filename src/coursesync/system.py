@@ -33,14 +33,14 @@ def app_data():
 
 def unix_process_birth(pid):
     """A process's start, so a later process with the same number is not taken for it; None if it is gone.
-    Linux: /proc (as before). macOS: `ps -o lstart=` (to the second, in the C locale so the text never changes)."""
+    Linux: /proc (as before). macOS: `ps -o stat= -o lstart=` (one -o each: BSD ps may take text after "=" as a header; to the second, in the C locale so the text never changes)."""
     if Path("/proc/self/stat").exists():
         try:
             return Path(f"/proc/{int(pid)}/stat").read_text().split()[21]
         except FileNotFoundError:
             return None
     try:   # the state too (a zombie has ended), and the start in UTC (a changed time zone must not change it)
-        out = subprocess.run(["ps", "-o", "stat=,lstart=", "-p", str(int(pid))], capture_output=True, text=True,
+        out = subprocess.run(["ps", "-o", "stat=", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True,
                              timeout=10, env={**os.environ, "LC_ALL": "C", "TZ": "UTC"})
     except (OSError, subprocess.TimeoutExpired):
         raise Rejected("process_identity_unobservable") from None

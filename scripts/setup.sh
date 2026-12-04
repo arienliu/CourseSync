@@ -17,7 +17,7 @@ YES=0
 [ "$1" = "--yes" ] && YES=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
-VENV_PY="${COURSESYNC_SETUP_PYTHON:-$ROOT/.venv/bin/python}"   # the variable: only for testing this script
+VENV_PY="$ROOT/.venv/bin/python"
 export PYTHONUTF8=1
 
 stop_setup() {
@@ -57,10 +57,11 @@ else
         fi
     done
     if [ -z "$CHOSEN" ]; then
-        if command -v python3 >/dev/null 2>&1; then
+        # Apple's /usr/bin/python3 without the command line tools is only a stub that cannot run: not installed
+        if command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
             stop_setup "python_too_old" "Install Python 3.12 or newer (brew install python@3.13, or from https://www.python.org/downloads/macos/), open a new Terminal window, and run setup again"
         fi
-        stop_setup "python_not_found" "Install Python 3.12 or newer (brew install python@3.13, or from https://www.python.org/downloads/macos/), open a new Terminal window, and run setup again"
+        stop_setup "python_not_found" "Python is not installed (macOS's own python3 needs Apple's command line tools first). Install Python 3.12 or newer (brew install python@3.13, or from https://www.python.org/downloads/macos/), open a new Terminal window, and run setup again"
     fi
     "$CHOSEN" -m venv .venv
     if [ $? -ne 0 ] || [ ! -x "$VENV_PY" ]; then
@@ -91,8 +92,12 @@ echo "ok    folder, Python and Chrome"
 show_step "4/5 Poppler and LibreOffice"
 COUNT="$(field 'len(d["missing_tools"])')"
 if [ "$COUNT" != "0" ]; then
-    if ! command -v brew >/dev/null 2>&1; then
-        stop_setup "brew_not_found" "Install Homebrew from https://brew.sh (then open a new Terminal window), or install Poppler and LibreOffice by hand and set COURSESYNC_PDFINFO, COURSESYNC_PDFTOPPM and COURSESYNC_SOFFICE (guide step 2)"
+    BREW="$(command -v brew 2>/dev/null)"
+    for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do   # just installed: maybe not on PATH yet
+        [ -z "$BREW" ] && [ -x "$candidate" ] && BREW="$candidate"
+    done
+    if [ -z "$BREW" ]; then
+        stop_setup "brew_not_found" "Install Homebrew from https://brew.sh (then open a new Terminal window), or install Poppler and LibreOffice by hand and set COURSESYNC_PDFINFO, COURSESYNC_PDFTOPPM, COURSESYNC_PDFTOTEXT and COURSESYNC_SOFFICE (guide step 2)"
     fi
     i=0
     while [ "$i" -lt "$COUNT" ]; do
@@ -112,7 +117,7 @@ if [ "$COUNT" != "0" ]; then
             *) stop_setup "tool_missing" "brew install $ARGS , then run setup again" ;;
         esac
         # shellcheck disable=SC2086   # ARGS is "poppler" or "--cask libreoffice": two words on purpose
-        brew install $ARGS || echo "      brew ended with an error; checking again"
+        "$BREW" install $ARGS || echo "      brew ended with an error; checking again"
         i=$((i + 1))
     done
     get_check
