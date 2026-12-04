@@ -17,7 +17,8 @@ The project is built in small milestones. Each ends with something that really w
 | M5 | One week of real manual runs → **MVP done** | ✅ **MVP done** (accepted by the user 2026-12-04): manual part 2026-10-23 (D43), then the scheduled runs of M6 (TESTING F5) |
 | M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
-| M8 | First real users: classmates from other majors install it from a clean clone | 🟡 Plan approved 2026-12-04; steps 1 (`support-info`, issue template, TESTERS.md) and 2 (dry run from a clean clone) done; step 3 (the classmates' test) next |
+| M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
+| M9 | One-command install (`setup.ps1`) | ⬜ Plan approved 2026-12-04; step 1 (`setup-check`) next |
 
 ## M1 — Ledger and file import ✅
 
@@ -138,7 +139,9 @@ Learned on day 2:
    3. ✅ (2026-10-25, "run CourseSync, I'm here") The user signed in. All six school pages were checked in one window, all six resumed, no warnings; the report listed the new Geomatics announcement ([TESTING.md](TESTING.md) §3). No file was due, so no download went through this route yet. Real test, while the certificate is still expired: the user runs it and signs in. Expected: the six sources are checked, the downloads are verified and paused sources are resumed. The next report lists what was found.
    - Still to confirm on the first day a school file is due: whether file downloads on `didattica.polito.it` also open without the expired server. The incognito test only showed the course pages.
 
-## M8 — First real users ⬜
+## M8 — First real users ✅ (closed without the test)
+
+**Closed by the user on 2026-12-04:** there are no testers for now, so steps 3–5 are skipped. Steps 1–2 stay useful, because anyone who tries CourseSync can already report safely (`support-info`, the issue template, [TESTERS.md](TESTERS.md)), and the guide explains every setup `reason_code`. When a volunteer appears, steps 3–5 can run as written. Until then, no other student has run CourseSync. Still untested: a first sign-in on a new computer, `winget` installs, a non-ASCII Windows user name, another major's portal pages.
 
 **Approved by the user 2026-12-04.** Decided at the same time:
 - **Two testers:** one from another architecture studio, one from engineering. The user finds them; Claude never contacts anyone.
@@ -175,6 +178,40 @@ Why now: M7 made CourseSync work for any course on paper and with a made-up cour
 **Done when:** each tester got from a clean clone to a published report, or every stop they hit gave a `reason_code` and is fixed. No safety issue is open. What we learned is in [TESTING.md](TESTING.md) without any tester's data, and the guide is updated.
 
 **Not in M8:** a one-click installer, Mac, inviting students beyond these classmates (that needs PoliTo IT's OK first, [PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md#7-after-m7-not-planned-in-detail)).
+
+## M9 — One-command install ⬜
+
+**Approved by the user 2026-12-04.**
+
+**Goal.** Guide step 2 (create the environment, install the package, install Poppler and LibreOffice, check the tools, run the tests) is several commands, and each one can go wrong in its own way. M9 makes it **one command** that a non-programmer can run again safely:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+Why now: without testers, the best way to make installation safer is to give it fewer steps, so there are fewer ways to go wrong. It is also the first item after M7 in [PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md#7-after-m7-not-planned-in-detail).
+
+1. **The checks, in Python** (testable). A new `setup-check` command looks at what `support-info` already sees: the folder (length, OneDrive or other synced or linked folder, non-ASCII path), Python ≥ 3.12, Chrome, Poppler and LibreOffice. It prints what is fine and, for each problem, a `reason_code` and the exact command or step that fixes it. It is read-only. Unit tests cover each problem.
+2. **`scripts/setup.ps1`, kept thin.** It does the following, in order:
+   - finds Python ≥ 3.12 through `py`, or stops with what to install;
+   - creates `.venv` if it is missing;
+   - runs `pip install -r requirements.txt`;
+   - runs `setup-check`;
+   - installs Poppler or LibreOffice with `winget` only if `setup-check` says one is missing, and only after asking (Y/N);
+   - runs `check-tools` and the tests, then prints one line: done, and the next step (`school-setup`).
+
+   It is safe to run again and skips what is already done. After `git pull` the same command updates the package and re-runs the checks. It never installs Python, Git or Chrome, and never touches `config` or `data`.
+3. **Tested from clean clones.** It runs three times:
+   - once fresh;
+   - once again in the same clone (nothing changes);
+   - once in a folder that breaks a rule (a path that is too long), which must stop with the right `reason_code`.
+
+   The parts that can't be tested here, such as a computer without the tools, are written down as such.
+4. **Docs.** Guide step 2 in both languages becomes the one command, with the separate commands kept as the fallback. The README quick start and §11's table get the new codes, plus a decision record.
+
+**Done when:** from a clean clone, one command reaches `check-tools` ok and passing tests; running it again changes nothing; every way it stops has a `reason_code` that the guide's §11 explains.
+
+**Not in M9:** installing Python, Git or Chrome for the user (they come first, and Git is needed to get the code at all), a Mac version, a packaged `.exe`.
 
 ## Extras after the MVP
 
