@@ -60,28 +60,10 @@ New to the project (or to programming)? Read in this order:
 
 The full setup, step by step, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The short version: all commands run in PowerShell from your CourseSync folder.
 
-Install a private Python environment with its one package (Playwright, for the school portal), and the two free tools that open course files (Poppler and LibreOffice):
+Install everything with one command. It makes a private Python environment with the program's one package (Playwright, for the school portal), checks your computer, offers to install the two free tools that open course files (Poppler and LibreOffice), and runs the tests. It is safe to run again, and after `git pull` it updates:
 
 ```powershell
-py -m venv .venv
-```
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-```powershell
-winget install --id oschwartz10612.Poppler --exact
-```
-
-```powershell
-winget install --id TheDocumentFoundation.LibreOffice --exact
-```
-
-Open a **new** PowerShell window in the folder, then check that both tools are found:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
 Find your courses and write your course list (a Chrome window opens; sign in yourself):

@@ -8,7 +8,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from coursesync import setup_check as sc
-from coursesync.common import Rejected
+import json
+import subprocess
 
 GOOD_FOLDER = {"path_length": 14, "path_is_ascii": True, "inside_onedrive": False, "localappdata_set": True,
                "localappdata_is_ascii": True, "free_disk_gb": 120.0}
@@ -24,7 +25,6 @@ class SetupCheckCase(unittest.TestCase):
             patch = mock.patch.object(target, value, side_effect=self.fake(value))
             patch.start(); self.addCleanup(patch.stop)
         which = mock.patch.object(sc.shutil, "which", return_value="git.exe"); which.start(); self.addCleanup(which.stop)
-        links = mock.patch.object(sc, "no_links"); self.no_links = links.start(); self.addCleanup(links.stop)
 
     def fake(self, name):
         return {"folder": lambda root: self.folder, "tools": lambda: self.tools,
@@ -40,7 +40,10 @@ class SetupCheckCase(unittest.TestCase):
         out = self.check()
         self.assertTrue(out["ok"]); self.assertEqual(out["problems"], []); self.assertEqual(out["missing_tools"], [])
         self.assertIn("school-setup", out["next"])
-        (self.root / "config").mkdir(); (self.root / "config/sources.local.json").write_text("{}", encoding="utf-8")
+        (self.root / "config").mkdir()
+        (self.root / "config/sources.local.json").write_text('{"x": "REPLACE_WITH_ID"}', encoding="utf-8")
+        self.assertIn("school-setup", self.check()["next"])   # an unfinished course list is not "ready"
+        (self.root / "config/sources.local.json").write_text("{}", encoding="utf-8")
         self.assertIn("run CourseSync", self.check()["next"])
 
     def test_missing_tools_are_listed_once_per_package(self):
@@ -59,11 +62,12 @@ class SetupCheckCase(unittest.TestCase):
 
     def test_folder_problems(self):
         self.folder["inside_onedrive"] = True
-        self.assertEqual(self.codes(), ["reparse_path"])
+        self.assertEqual(self.codes(), ["synced_folder"])
         self.folder["inside_onedrive"] = False
-        self.no_links.side_effect = Rejected("reparse_path")
-        self.assertEqual(self.codes(), ["reparse_path"])
-        self.no_links.side_effect = None
+        for synced in (r"C:\Users\x\Dropbox\CourseSync", r"C:\Users\x\OneDrive - Politecnico\CourseSync",
+                       r"G:\My Drive\CourseSync"):
+            self.assertEqual([p["reason_code"] for p in sc.setup_check(synced)["problems"]], ["synced_folder"], synced)
+        self.assertEqual(sc.setup_check(r"D:\boxes\CourseSync")["problems"], [])
         self.folder["path_length"] = 45
         self.assertEqual(self.codes(), []); self.assertEqual(self.codes("warnings"), ["folder_path_long"])
         self.folder["path_length"] = 61
@@ -85,14 +89,27 @@ class SetupCheckCase(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None}):
             self.assertEqual(self.codes(), ["playwright_not_installed"])
 
-    def test_every_reason_code_is_explained_in_the_guide(self):
-        guide = (Path(__file__).resolve().parents[1] / "docs/GETTING_STARTED.md").read_text(encoding="utf-8")
-        section = guide[guide.index("## 11."):]
-        source = Path(sc.__file__).read_text(encoding="utf-8")
+    def test_the_command_setup_ps1_reads(self):
+        # setup.ps1 needs: exit code 0 even with problems, one line of ASCII JSON with these keys.
+        root = Path(__file__).resolve().parents[1]
+        done = subprocess.run([sys.executable, str(root / "scripts/coursesync.py"), "--root", str(self.root), "setup-check"],
+                              capture_output=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = done.stdout.decode("ascii").strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertTrue({"ok", "problems", "warnings", "missing_tools", "next"} <= set(json.loads(lines[0])))
+
+    def test_every_reason_code_is_explained_in_both_guides(self):
         import re
-        codes = set(re.findall(r'problem\("([a-z_]+)"', source))
-        self.assertTrue(codes)
-        self.assertEqual(sorted(c for c in codes if f"`{c}`" not in section), [])
+        root = Path(__file__).resolve().parents[1]
+        codes = set(re.findall(r'problem\("([a-z_]+)"', Path(sc.__file__).read_text(encoding="utf-8")))
+        script = (root / "scripts/setup.ps1").read_text(encoding="ascii")   # ASCII only: PowerShell 5.1 (see its header)
+        codes |= set(re.findall(r'Stop-Setup "([a-z_]+)"', script))
+        self.assertGreaterEqual(len(codes), 20)
+        for guide in ("GETTING_STARTED.md", "GETTING_STARTED.zh-CN.md"):
+            text = (root / "docs" / guide).read_text(encoding="utf-8")
+            section = text[text.index("## 11."):]
+            self.assertEqual(sorted(c for c in codes if f"`{c}`" not in section), [], guide)
 
 
 if __name__ == "__main__":

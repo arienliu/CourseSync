@@ -5,17 +5,18 @@
 the setup; `warnings` don't, but say what may go wrong later. `missing_tools` lists the winget packages setup.ps1 may
 offer to install. It uses the same probes as `support-info` (support.py), so both always agree.
 """
-import os
 import shutil
 import sys
 from pathlib import Path
 from . import support
-from .common import Rejected, no_links
 from .tools import TOOLS
 
 SHORT_PATH = 30     # the guide's advice: CourseSync's own file names are long, and paths over 240 characters are refused
 LONG_PATH = 60      # beyond this, deep course folders will hit the 240-character limit
 LOW_DISK_GB = 10    # a semester's files are a few gigabytes
+# Folder names that sync tools use. Python does not see OneDrive's placeholder folders as links (checked on Windows 11),
+# so a synced folder is recognised by the OneDrive variables (support.folder) and by these names in the path.
+SYNCED = ("onedrive", "dropbox", "google drive", "googledrive", "my drive", "icloud drive", "iclouddrive")
 MOVE = "Clone CourseSync again into a short local folder such as D:\\CourseSync or C:\\CourseSync (guide step 1)"
 
 
@@ -37,13 +38,10 @@ def setup_check(root):
         warnings.append(problem("not_in_venv", "Run CourseSync with .\\.venv\\Scripts\\python.exe (setup.ps1 creates it)"))
 
     folder = support.folder(root)
-    try:
-        no_links(Path(os.path.abspath(root)))   # not resolve(): that would follow the link it looks for
-        linked = False
-    except Rejected:
-        linked = True
-    if folder["inside_onedrive"] or linked:
-        problems.append(problem("reparse_path", MOVE + "; not inside OneDrive or another synced or linked folder"))
+    names = [part.lower() for part in Path(root).parts]
+    synced = any(n in SYNCED or n.startswith("onedrive - ") for n in names)
+    if folder["inside_onedrive"] or synced:
+        problems.append(problem("synced_folder", MOVE + "; not inside OneDrive, Dropbox, Google Drive or another synced folder"))
     if folder["path_length"] > LONG_PATH:
         problems.append(problem("folder_path_too_long", MOVE))
     elif folder["path_length"] > SHORT_PATH:
@@ -79,9 +77,10 @@ def setup_check(root):
             missing.append({"package": spec["package"], "winget_id": winget_id, "install": spec["install"]})
             problems.append(problem("tool_missing", spec["install"] + " , then run setup again"))
 
+    config = root / "config" / "sources.local.json"
     if problems:
         step = "fix the problems above, then run setup again"
-    elif (root / "config" / "sources.local.json").is_file():
+    elif config.is_file() and b"REPLACE_WITH_" not in config.read_bytes():   # a finished course list
         step = "ready: say 'run CourseSync' in Claude Code"
     else:
         step = r"find your courses: .\.venv\Scripts\python.exe scripts/coursesync.py school-setup (guide step 3)"

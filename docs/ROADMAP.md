@@ -18,7 +18,7 @@ The project is built in small milestones. Each ends with something that really w
 | M6 | Daily schedule | 🟡 Running: `coursesync-daily-2` started by itself 14 times from 2026-11-19 to 2026-12-03, every run finished; skipped day and late start seen (details below). Attended school run (D49) built and used |
 | M7 | Any PoliTo course, any major (classmates first) — plan: [PLAN_ANY_COURSE.md](PLAN_ANY_COURSE.md) | ✅ Done 2026-12-03: course table and hand-in folders from the config, proved with a made-up course; Poppler/LibreOffice found and installed by the guide; `school-setup` builds a new student's config from the portal; docs and READMEs for any student |
 | M8 | First real users: classmates from other majors install it from a clean clone | ✅ Closed 2026-12-04 without the test: reporting tools and the dry run done; no testers yet, so the test waits for a volunteer |
-| M9 | One-command install (`setup.ps1`) | ⬜ Plan approved 2026-12-04; step 1 (`setup-check`) next |
+| M9 | One-command install (`setup.ps1`) | ✅ Done 2026-12-04: `scripts/setup.ps1` + `setup-check`; tested from clean clones (fresh, again, too-long path, bad tool variable) |
 
 ## M1 — Ledger and file import ✅
 
@@ -179,9 +179,20 @@ Why now: M7 made CourseSync work for any course on paper and with a made-up cour
 
 **Not in M8:** a one-click installer, Mac, inviting students beyond these classmates (that needs PoliTo IT's OK first, [PLAN_ANY_COURSE.md §7](PLAN_ANY_COURSE.md#7-after-m7-not-planned-in-detail)).
 
-## M9 — One-command install ⬜
+## M9 — One-command install ✅
 
-**Approved by the user 2026-12-04.**
+**Approved by the user 2026-12-04 · done the same day (D71).** As built:
+- `setup-check` (`setup_check.py`, 6 tests) and `scripts/setup.ps1`.
+- Clean-clone runs: fresh, 70 s to "CourseSync is set up."; again, nothing changed; in a 74-character path, stopped with `folder_path_too_long`; with `COURSESYNC_SOFFICE` pointing nowhere, stopped with `tool_missing`. That last run found a bug, fixed before the commit: such a problem would have slipped past step 4.
+- The guide's step 2 is the one command in both languages, with the separate commands as the fallback. §11 explains all of the script's codes, and a test enforces it.
+- **Review** (fresh Claude subagent; Codex paused) found no blocker. Fixed:
+  - an empty answer with redirected input no longer counts as "yes" to a winget install;
+  - a broken `.venv` stops with `venv_failed`, not a misleading internet message;
+  - winget's all-users folders are searched;
+  - the newest Python 3.12+ is picked, not `py`'s default;
+  - `PYTHONUTF8` is set, zero tests run never counts as success, and the caller's folder is left unchanged.
+  The OneDrive link check could never fire, so a folder-name check (`synced_folder`) for OneDrive, Dropbox and Google Drive replaces it. Retested: a normal rerun, and a broken `.venv`.
+- **Not tested on a real clean computer:** the winget prompt path, no `py`, an old Windows without winget, PowerShell 7.
 
 **Goal.** Guide step 2 (create the environment, install the package, install Poppler and LibreOffice, check the tools, run the tests) is several commands, and each one can go wrong in its own way. M9 makes it **one command** that a non-programmer can run again safely:
 

@@ -61,28 +61,10 @@ CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你
 
 完整的分步安装说明见 [docs/GETTING_STARTED.zh-CN.md](docs/GETTING_STARTED.zh-CN.md)。简要版本：所有命令都在 PowerShell 中、于你的 CourseSync 文件夹下运行。
 
-安装一个私有的 Python 环境和它唯一的依赖（Playwright，用于学校门户），以及用来打开课程文件的两个免费工具（Poppler 和 LibreOffice）：
+用一条命令安装全部内容。它会创建一个私有的 Python 环境并装好程序唯一的依赖（Playwright，用于学校门户），检查你的电脑，询问是否安装用来打开课程文件的两个免费工具（Poppler 和 LibreOffice），然后运行测试。它可以重复运行，`git pull` 之后再运行一次就会更新：
 
 ```powershell
-py -m venv .venv
-```
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-```powershell
-winget install --id oschwartz10612.Poppler --exact
-```
-
-```powershell
-winget install --id TheDocumentFoundation.LibreOffice --exact
-```
-
-在这个文件夹中打开一个**新的** PowerShell 窗口，然后检查两个工具是否都能找到：
-
-```powershell
-.\.venv\Scripts\python.exe scripts/coursesync.py check-tools
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
 找到你的课程并写好课程列表（会打开一个 Chrome 窗口；请自己登录）：

@@ -33,8 +33,10 @@ def places(name):
         found = ([os.path.join(local, "Microsoft", "WinGet", "Links", exe),
                   os.path.join(local, "Microsoft", "WinGet", "Packages", "oschwartz10612.Poppler_*", "poppler-*", "Library", "bin", exe)]
                  if local else [])
-        for pf in program_files:
-            found += [os.path.join(pf, "poppler*", "Library", "bin", exe), os.path.join(pf, "poppler*", "bin", exe)]
+        for pf in program_files:   # winget run as administrator installs for all users, under Program Files\WinGet
+            found += [os.path.join(pf, "WinGet", "Links", exe),
+                      os.path.join(pf, "WinGet", "Packages", "oschwartz10612.Poppler_*", "poppler-*", "Library", "bin", exe),
+                      os.path.join(pf, "poppler*", "Library", "bin", exe), os.path.join(pf, "poppler*", "bin", exe)]
         return found + [os.path.join(r"C:\poppler*", "Library", "bin", exe), os.path.join(r"D:\Apps\Poppler", "poppler-*", "Library", "bin", exe)]
     return [os.path.join(pf, "LibreOffice", "program", exe) for pf in program_files] + [os.path.join(r"D:\Apps\LibreOffice", "program", exe)]
 

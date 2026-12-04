@@ -37,7 +37,15 @@ cd CourseSync
 
 ## 2. 安装程序
 
-为 CourseSync 创建一个独立的 Python 环境（`.venv` 文件夹），并安装它唯一需要的包：
+一条命令就能完成全部安装。它会为 CourseSync 创建一个独立的 Python 环境（`.venv` 文件夹），安装它唯一需要的包，并检查你的电脑和文件夹。然后它会询问是否安装 CourseSync 打开课程文件要用的两个免费工具：**Poppler**（统计 PDF 的页数）和 **LibreOffice**（转换 Word 和 PowerPoint 文件）。最后它会运行自动化测试（大约一分钟）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+Windows 默认禁止运行脚本；`-ExecutionPolicy Bypass` 只允许这一次运行。当它问 `Install Poppler with winget now? [Y/n]` 时，按回车即可。`winget` 是 Windows 自带的安装工具；如果它要求你接受来源条款，输入 `Y`。最后会显示 **CourseSync is set up.** 和你的下一步。如果它停下来，会输出一个 `reason_code` 和解决办法（§11）。解决之后再运行同一条命令即可：已经完成的部分会被跳过。**不要**运行 `playwright install`：CourseSync 用的是你电脑上已经装好的 Chrome。
+
+**如果脚本对你不起作用，可以手动安装。** 创建环境并安装依赖包：
 
 ```powershell
 py -m venv .venv
@@ -47,9 +55,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-最后会显示 `Successfully installed …`。如果出现红色提示 “a new release of pip is available”，可以忽略，不需要升级 pip。**不要**运行 `playwright install`：CourseSync 用的是你电脑上已经装好的 Chrome。
-
-安装 CourseSync 打开课程文件要用的两个免费工具：**Poppler**（统计 PDF 的页数）和 **LibreOffice**（转换 Word 和 PowerPoint 文件）。`winget` 是 Windows 自带的安装工具；如果它要求你接受来源条款，输入 `Y`。
+最后会显示 `Successfully installed …`。如果出现红色提示 “a new release of pip is available”，可以忽略，不需要升级 pip。安装 Poppler 和 LibreOffice：
 
 ```powershell
 winget install --id oschwartz10612.Poppler --exact
@@ -164,11 +170,13 @@ Claude 会阅读 [`CLAUDE.md`](../CLAUDE.md) 和 [`DAILY_RUN.md`](DAILY_RUN.md)�
 git pull
 ```
 
+然后再运行一次第 2 步的安装命令：它会更新依赖包、检查工具并运行测试。
+
 ```powershell
-.\.venv\Scripts\python.exe scripts/validate_m2.py
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-更新之后，也运行一次 `check-tools`（第 2 步）。如果你在本指南加入 Poppler 和 LibreOffice 之前就用过 CourseSync，有些 Word 或 PowerPoint 文件可能被标记为"could not prepare"：两个工具都能找到之后，让 Claude 运行 `prepare --retry-problems`。
+如果你在本指南加入 Poppler 和 LibreOffice 之前就用过 CourseSync，有些 Word 或 PowerPoint 文件可能被标记为"could not prepare"：两个工具都能找到之后，让 Claude 运行 `prepare --retry-problems`。
 
 遇到问题或有想法：请在 [GitHub](https://github.com/arienliu/CourseSync/issues) 上用 **Test report** 模板开一个 issue，写清楚你运行了什么命令、它输出的 `reason_code` 是什么，并附上下面这个命令的输出（它只列出版本、数量和 reason code，不含任何名称或路径；贴之前请先读一遍）：
 
@@ -184,7 +192,7 @@ git pull
 
 | `reason_code` | 意思 | 怎么办 |
 | --- | --- | --- |
-| `reparse_path`、`folder_path_too_long`、`folder_path_long`、`folder_path_not_ascii`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive，或被移到 OneDrive 的桌面、文档），或者路径太长，或者路径里有带重音的字母 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
+| `synced_folder`、`reparse_path`、`folder_path_too_long`、`folder_path_long`、`folder_path_not_ascii`、`outside_root_or_path_too_long`、`unsafe_path` | CourseSync 文件夹在同步或链接的文件夹里（OneDrive、Dropbox、Google Drive，或被移到 OneDrive 的桌面、文档），或者路径太长，或者路径里有带重音的字母 | 重新克隆到一个短的本地文件夹，例如 `D:\CourseSync` 或 `C:\CourseSync`（第 1 步） |
 | `not_windows`、`python_too_old` | CourseSync 需要 Windows 10/11 和 Python 3.12 或更新版本 | 安装新版 Python（第 0 步），删掉 `.venv` 文件夹，再运行一次 setup |
 | `playwright_not_installed`、`not_in_venv` | 程序唯一的依赖包没装好，或者你用了别的 Python | 在 `CourseSync` 文件夹里重新运行第 2 步的两条命令，命令以 `.\.venv\Scripts\python.exe` 开头 |
 | `tool_missing` | 找不到 Poppler 或 LibreOffice | 按第 2 步安装，然后打开一个新的 PowerShell 窗口 |
@@ -199,6 +207,10 @@ git pull
 | `school_identity_layout_unknown`、`school_year_not_shown`、`school_navigation_layout_unknown`、`school_news_layout_unknown`、`page_number_not_confirmed` | 门户页面和 CourseSync 认识的样子不一样（别的布局或语言） | 请报告（§10）：这正是我们需要知道的。不要绕过它 |
 | `config_has_placeholders`、`source_identity_mismatch` | 课程列表还没填完，或者某个页面编号不对 | 见第 3 步 |
 | `run_already_active` | 一次被中断的运行仍被标记为正在运行 | 告诉 Claude 旧的那次已经不在了（§8） |
+| `python_not_found` | Windows 找不到 Python 的 `py` 启动器 | 安装 Python（第 0 步），打开一个新的 PowerShell 窗口，再运行一次 setup |
+| `venv_failed`、`pip_install_failed` | 无法创建独立环境，或者无法下载依赖包 | 检查网络连接；删掉 `.venv` 文件夹，再运行一次 setup |
+| `winget_not_found` | 缺少 Windows 的安装工具 `winget`（较旧的 Windows 10） | 从 Microsoft Store 安装 **App Installer**，或者手动安装这两个工具（第 2 步） |
+| `setup_check_failed`、`tests_failed` | 程序自己的检查在你的电脑上失败了 | 用 `support-info` 报告（§10） |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。

@@ -37,7 +37,15 @@ All later commands run from this `CourseSync` folder (the `cd CourseSync` above 
 
 ## 2. Install the program
 
-Create a private Python environment for CourseSync (a `.venv` folder) and install its one package:
+One command does all of it. It creates a private Python environment for CourseSync (a `.venv` folder) and installs its one package. It checks your computer and folder, and offers to install the two free tools CourseSync uses to open course files: **Poppler** (counts the pages of PDFs) and **LibreOffice** (converts Word and PowerPoint files). Then it runs the automated tests (about one minute):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+Windows blocks scripts by default; `-ExecutionPolicy Bypass` allows just this one run. When it asks `Install Poppler with winget now? [Y/n]`, press Enter. `winget` is Windows' own installer; answer `Y` if it asks you to accept the source's terms. It ends with **CourseSync is set up.** and your next step. If it stops, it prints a `reason_code` and how to fix it (§11). Fix that and run the same command again: it skips what is already done. Do **not** run `playwright install`: CourseSync uses the Chrome you already have.
+
+**By hand, if the script doesn't work for you.** Create the environment and install the package:
 
 ```powershell
 py -m venv .venv
@@ -47,9 +55,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-It ends with `Successfully installed …`. A red notice that "a new release of pip is available" is harmless; you don't need to update pip. Do **not** run `playwright install`: CourseSync uses the Chrome you already have.
-
-Install the two free tools CourseSync uses to open course files: **Poppler** (counts the pages of PDFs) and **LibreOffice** (converts Word and PowerPoint files). `winget` is Windows' own installer; answer `Y` if it asks you to accept the source's terms.
+It ends with `Successfully installed …`. A red notice that "a new release of pip is available" is harmless; you don't need to update pip. Install Poppler and LibreOffice:
 
 ```powershell
 winget install --id oschwartz10612.Poppler --exact
@@ -164,11 +170,13 @@ Get the newest version of the program (your `data` and `config\*.local.json` are
 git pull
 ```
 
+Then run the setup command of step 2 again: it updates the package, checks the tools and runs the tests.
+
 ```powershell
-.\.venv\Scripts\python.exe scripts/validate_m2.py
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-After an update, also run `check-tools` (step 2). If you used CourseSync before Poppler and LibreOffice were part of this guide, some Word or PowerPoint files may be marked "could not prepare": once both tools are found, ask Claude to run `prepare --retry-problems`.
+If you used CourseSync before Poppler and LibreOffice were part of this guide, some Word or PowerPoint files may be marked "could not prepare": once both tools are found, ask Claude to run `prepare --retry-problems`.
 
 Problems or ideas: open an issue on [GitHub](https://github.com/arienliu/CourseSync/issues) with the **Test report** template. Describe what you ran and the `reason_code` it printed, and add the output of this command, which lists versions, counts and reason codes but no names or paths (read it before you paste it):
 
@@ -184,7 +192,7 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 
 | `reason_code` | What it means | What to do |
 | --- | --- | --- |
-| `reparse_path`, `folder_path_too_long`, `folder_path_long`, `folder_path_not_ascii`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, a Desktop or Documents moved to OneDrive), its path is too long, or it has letters with accents | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
+| `synced_folder`, `reparse_path`, `folder_path_too_long`, `folder_path_long`, `folder_path_not_ascii`, `outside_root_or_path_too_long`, `unsafe_path` | The CourseSync folder is in a synced or linked folder (OneDrive, Dropbox, Google Drive, a Desktop or Documents moved to OneDrive), its path is too long, or it has letters with accents | Clone again into a short local folder such as `D:\CourseSync` or `C:\CourseSync` (step 1) |
 | `not_windows`, `python_too_old` | CourseSync needs Windows 10/11 and Python 3.12 or newer | Install a newer Python (step 0), delete the `.venv` folder, and run setup again |
 | `playwright_not_installed`, `not_in_venv` | The program's one package is missing, or you ran a different Python | Run the two commands of step 2 again, from the `CourseSync` folder, starting with `.\.venv\Scripts\python.exe` |
 | `tool_missing` | Poppler or LibreOffice is not found | Install it as in step 2 and open a new PowerShell window |
@@ -199,6 +207,10 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `school_identity_layout_unknown`, `school_year_not_shown`, `school_navigation_layout_unknown`, `school_news_layout_unknown`, `page_number_not_confirmed` | A portal page looks different from what CourseSync knows (another layout or language) | Please report it (§10): this is exactly what we need to learn. Don't work around it |
 | `config_has_placeholders`, `source_identity_mismatch` | Your course list is not finished, or a page number is wrong | See step 3 |
 | `run_already_active` | A run that was cut off is still marked as running | Tell Claude the old run is gone (§8) |
+| `python_not_found` | Windows can't find Python's `py` launcher | Install Python (step 0), open a new PowerShell window, run setup again |
+| `venv_failed`, `pip_install_failed` | The private environment could not be made, or the package could not be downloaded | Check your internet connection; delete the `.venv` folder and run setup again |
+| `winget_not_found` | Windows' installer `winget` is missing (older Windows 10) | Install **App Installer** from the Microsoft Store, or install the tools by hand (step 2) |
+| `setup_check_failed`, `tests_failed` | The program's own checks failed on your computer | Report it with `support-info` (§10) |
 | `storage_or_contract_error`, anything else | Something unexpected | Report it with `support-info` (§10) |
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).
