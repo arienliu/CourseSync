@@ -535,14 +535,21 @@ class SchoolLedgerCase(unittest.TestCase):
     def test_unreachable_portal_is_temporary_but_other_failures_pause(self):
         c = self.fixture
         session = SimpleNamespace(submit=lambda op, **kw: c.call(op, **kw))
-        def down(*args): raise Rejected("school_navigation_failed")
-        result = collect_school(session, c.root, "config/test.json", c.school, SimpleNamespace(collect=down), float("inf"))
-        self.assertEqual(result["error"], "school_navigation_failed")
         state = lambda: c.l.one("SELECT state FROM collection_tasks WHERE source_id=?", (c.school,))[0]
-        self.assertNotEqual(state(), "paused")   # retried next run
-        self.assertIsNone(c.l.one("SELECT paused_reason FROM sources WHERE source_id=?", (c.school,))[0])
+        # Review 2026-12-05: a timeout, a busy server and the time budget are temporary too.
+        for n, code in enumerate(("school_navigation_failed", "school_request_failed", "school_http_503", "school_collection_budget")):
+            def down(*args): raise Rejected(code)
+            if n: c.new_run(f"2026-10-19T1{n}:00:00.000Z")
+            if n == 3: c.call("resume_source", source_id=c.school, evidence="Reviewed: three failed runs pause it")
+            result = collect_school(session, c.root, "config/test.json", c.school, SimpleNamespace(collect=down), float("inf"))
+            self.assertEqual(result["error"], code)
+            self.assertEqual(result["collection"]["category"], "temporary", code)
+            if n == 0:
+                self.assertNotEqual(state(), "paused")   # retried next run (paused only after three failed runs)
+                self.assertIsNone(c.l.one("SELECT paused_reason FROM sources WHERE source_id=?", (c.school,))[0])
+        c.call("resume_source", source_id=c.school, evidence="Reviewed by the user: portal back")
         def broken(*args): raise ValueError("unexpected page")
-        c.new_run("2026-10-19T11:00:00.000Z")   # the next run may try again
+        c.new_run("2026-10-19T15:00:00.000Z")   # the next run may try again
         collect_school(session, c.root, "config/test.json", c.school, SimpleNamespace(collect=broken), float("inf"))
         self.assertEqual(state(), "paused")   # unknown failure: wait for a reviewed resume
         c.call("resume_source", source_id=c.school, evidence="Reviewed by the user: fixed")

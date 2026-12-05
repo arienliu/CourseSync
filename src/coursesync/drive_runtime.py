@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .common import Paths, Rejected, encoded, now, parse, sha, blocked_rules
 from . import retry
-from .folders import builtin_blocked_ids, current_decisions, known_remote_ids
+from .folders import builtin_blocked_ids, current_decisions, known_remote_ids, waiting
 from .collectors import ID, collect_public_drive, make_manifest
 from .guard import Session
 from .storage import POLICY_BASIS, POLICY_REVISION, policy_for
@@ -32,9 +32,10 @@ def folder_context(root, source_id):
     with closing(sqlite3.connect("file:" + str(Paths(root).inside("data/state.sqlite3")) + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         decisions = current_decisions(db, source_id)
-        return {"known": known_remote_ids(db, source_id),
+        return {"known": known_remote_ids(db, source_id) - waiting(db, source_id),   # held, undecided: still new
                 "blocked": builtin_blocked_ids(db, source_id) | {f for f, d in decisions.items() if d["decision"] == "block"},
                 "trusted": {f for f, d in decisions.items() if d["decision"] == "collect"},
+                "resolved": {r[0] for r in db.execute("SELECT relative_path FROM scope_resolutions WHERE source_id=?", (source_id,))},
                 "revision": (db.execute("SELECT configuration_revision FROM sources WHERE source_id=?", (source_id,)).fetchone() or [None])[0]}
 
 
@@ -62,7 +63,7 @@ def collect_drive(session, root, configuration_ref, source_id, deadline, transpo
         until = datetime.now(timezone.utc) + timedelta(seconds=max(0, deadline - time.monotonic()))
         def save_raw(folder, raw): paths.immutable("data/collection/raw/" + sha(raw) + ".html", raw)
         collection, downloads = collect_public_drive(settings, now, save_raw, transport=transport, deadline=until,
-            excluded_ids=context["blocked"], known_ids=context["known"], trusted_ids=context["trusted"])
+            excluded_ids=context["blocked"], known_ids=context["known"], trusted_ids=context["trusted"], resolved_names=context["resolved"])
         raw = encoded(make_manifest(collection, check, attempt))
         path = paths.immutable("data/collection/input/" + sha(raw) + ".json", raw)
         links = paths.immutable("data/collection/input/" + sha(raw) + "-downloads.json", encoded(downloads))

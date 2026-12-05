@@ -48,6 +48,12 @@ class FilterAndDates(unittest.TestCase):
         self.assertIsNone(teacher_for(CFG, "Mario Rossi", "mario.rossi@gmail.com"))
         self.assertIsNone(teacher_for(CFG, "Luca Rossi", "luca.rossi@polito.it"))        # first name differs
         self.assertIsNone(teacher_for(CFG, "Segreteria", "didattica@polito.it"))
+        # Review 2026-12-05: the shown name alone is not enough, and names are whole words.
+        self.assertIsNone(teacher_for(CFG, "Mario Rossi", "someone.else@polito.it"))
+        self.assertIsNone(teacher_for(CFG, "Mario Rossini", "mario.rossini@polito.it"))
+        cfg = {**CFG, "teachers": [{"first": "Anna", "last": "Rossi", "course_id": "a"}, {"first": "Giovanna", "last": "Rossi", "course_id": "b"}]}
+        self.assertEqual(teacher_for(cfg, "Giovanna Rossi", "giovanna.rossi@polito.it")["course_id"], "b")
+        self.assertEqual(teacher_for(CFG, "Mario Rossi", "rossi.m@polito.it")["last"], "Rossi")   # first name from the shown name
 
     def test_list_day(self):
         today = date(2026, 11, 5)   # a Thursday
@@ -80,8 +86,8 @@ def row(uid, name, email, day, unread=True):
     return {"uid": uid, "name": name, "email": email, "date": day, "unread": unread}
 
 
-def listing(rows, page=1, pages=1):
-    return {"rows": rows, "page": page, "pages": pages, "count": len(rows), "sort_col": "", "sort_order": "DESC", "mailbox": "INBOX"}
+def listing(rows, page=1, pages=1, sort=""):
+    return {"rows": rows, "page": page, "pages": pages, "count": len(rows), "sort_col": sort, "sort_order": "DESC", "mailbox": "INBOX"}
 
 
 class Scan(unittest.TestCase):
@@ -90,7 +96,7 @@ class Scan(unittest.TestCase):
                               row("8", "A Student", "s1@studenti.polito.it", "Ieri 10:00"),
                               row("7", "Anna Lo Bianco", "anna.lobianco@polito.it", "2026-10-20 10:00")], 1, 3),
                   2: listing([row("6", "Mario Rossi", "mario.rossi@polito.it", "2026-10-16 10:00", unread=False),
-                              row("5", "Mario Rossi", "mario.rossi@polito.it", "2026-10-01 10:00")], 2, 3)}
+                              row("5", "Mario Rossi", "mario.rossi@polito.it", "2026-10-01 10:00")], 2, 3, sort="date")}
         asked, fetched = [], []
         def list_page(n): asked.append(n); return pages_[n]
         def fetch(uid):
@@ -102,6 +108,28 @@ class Scan(unittest.TestCase):
         self.assertEqual(fetched, ["9", "6"])    # not the student, not Physics, not the older one
         self.assertEqual(len(kept), 2); self.assertTrue(terminal); self.assertEqual(gaps, [])
         self.assertEqual(stats["unread_fetched"], ["9"]); self.assertEqual(stats["other_course"], 1); self.assertEqual(stats["skipped"], 1)
+
+    def test_in_arrival_order_an_old_dated_mail_does_not_end_the_list(self):
+        """Review 2026-12-05: a resent mail dated last year sat on page 1; the scan stopped and missed page 2."""
+        pages_ = {1: listing([row("10", "A Student", "s1@studenti.polito.it", "Oggi 10:00"), row("9", "Newsletter", "news@polito.it", "2025-01-01 10:00")], 1, 3),
+                  2: listing([row("6", "Mario Rossi", "mario.rossi@polito.it", "2026-10-16 10:00")], 2, 3),
+                  3: listing([row("2", "Mario Rossi", "mario.rossi@polito.it", "2026-08-20 10:00")], 3, 3)}
+        asked = []
+        kept, _, terminal, gaps, _ = scan_inbox(lambda n: asked.append(n) or pages_[n],
+                                                lambda uid: message(sent=datetime(2026, 10, 16, 9, tzinfo=timezone.utc)), CFG, "geomatics", date(2026, 11, 5))
+        self.assertEqual(asked, [1, 2, 3]); self.assertEqual(len(kept), 1); self.assertTrue(terminal); self.assertEqual(gaps, [])
+
+    def test_an_empty_list_with_mail_in_the_inbox_is_not_the_end(self):
+        with self.assertRaisesRegex(Rejected, "mail_list_not_loaded"):
+            scan_inbox(lambda n: {**listing([]), "count": 120, "pages": 3}, lambda uid: b"", CFG, "geomatics", date(2026, 11, 5))
+        _, _, terminal, _, _ = scan_inbox(lambda n: listing([]), lambda uid: b"", CFG, "geomatics", date(2026, 11, 5))
+        self.assertTrue(terminal)   # an empty inbox
+
+    def test_the_same_mail_delivered_twice_is_kept_once(self):
+        pages_ = {1: listing([row("9", "Mario Rossi", "mario.rossi@polito.it", "Oggi 10:00"), row("8", "Mario Rossi", "mario.rossi@polito.it", "Oggi 09:00")])}
+        kept, _, _, gaps, stats = scan_inbox(lambda n: pages_[n], lambda uid: message(sent=datetime(2026, 11, 5, 9, tzinfo=timezone.utc)),
+                                             CFG, "geomatics", date(2026, 11, 5))
+        self.assertEqual(len(kept), 1); self.assertEqual(stats["duplicates"], 1); self.assertEqual(gaps, [])
 
     def test_mail_dated_before_start_is_dropped_by_its_own_date(self):
         pages_ = {1: listing([row("4", "Mario Rossi", "mario.rossi@polito.it", "Ieri 10:00")])}

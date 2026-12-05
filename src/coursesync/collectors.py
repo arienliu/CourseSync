@@ -149,12 +149,14 @@ def public_drive_listing(raw, folder, parent, observed):
     return batch(folder,parent,observed,entries,terminal),downloads
 
 
-def blocked_root_folders(entries, excluded, gaps, rules):
-    """Add the blocked root folders (`rules`, from blocked_rules) to `excluded`. Returns True when the scan must stop."""
+def blocked_root_folders(entries, excluded, gaps, rules, resolved=()):
+    """Add the blocked root folders (`rules`, from blocked_rules) to `excluded`. Returns True when the scan must stop.
+    `resolved`: names whose folder ID an earlier check recorded; that ID is excluded already, so the folder may be
+    renamed or gone without stopping the scan (review 2026-12-05; the ledger's check does the same)."""
     stop=False
     for name,required in rules.items():
         matches=[e["remote_id"] for e in entries if e["kind"]=="folder" and e["name"]==name]
-        if len(matches)>1 or (required and len(matches)!=1):
+        if len(matches)>1 or (required and len(matches)!=1 and not (not matches and name in resolved)):
             gaps.append({"code":"excluded_subtree_ambiguous","reference":name});stop=True
         excluded.update(matches)
     return stop
@@ -173,7 +175,7 @@ def hold_new(entries, folder, at_root, known, trusted, excluded, held, gaps):
         gaps.append({"code":"files_held","reference":folder})
 
 
-def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=()):
+def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=()):
     """Guarded caller supplies clock and immutable raw capture sink. Never enters deliveries."""
     transport=transport or Transport(GOOGLE_HOSTS)
     root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[]
@@ -191,7 +193,7 @@ def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,dea
             gaps.append({"code":error.code,"reference":folder});continue
         batches.append(b);downloads.update(links)
         if folder==root:
-            ambiguous=blocked_root_folders(b["entries"],excluded,gaps,rules)
+            ambiguous=blocked_root_folders(b["entries"],excluded,gaps,rules,resolved_names)
             if ambiguous:break
         if known_ids is not None:hold_new(b["entries"],folder,folder==root,known_ids,trusted,excluded,held,gaps)
         for e in b["entries"]:
@@ -205,7 +207,7 @@ def make_manifest(collection, check, attempt):
             "configuration_revision":check["configuration_revision"],"collection_attempt_id":attempt["collection_attempt_id"]}
 
 
-def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=()):
+def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=()):
     """API pagination with exact source fields; caller owns guard and API key."""
     root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[];excluded=set(excluded_ids);held=set();trusted=set(trusted_ids)
     while pending and len(batches)<limit:
@@ -246,7 +248,7 @@ def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,exc
         if folder==root:
             if not closed:
                 gaps.append({"code":"excluded_subtree_ambiguous","reference":next(iter(rules),root)});break
-            if blocked_root_folders(folder_entries,excluded,gaps,rules):break
+            if blocked_root_folders(folder_entries,excluded,gaps,rules,resolved_names):break
         if known_ids is not None and closed:hold_new(folder_entries,folder,folder==root,known_ids,trusted,excluded,held,gaps)
         for e in folder_entries:
             if e["kind"]=="folder" and e["remote_id"] not in excluded and e["remote_id"] not in held:pending.append((e["remote_id"],folder))

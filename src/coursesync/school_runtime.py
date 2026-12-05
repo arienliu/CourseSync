@@ -60,7 +60,10 @@ def collect_school(session, root, configuration_ref, source_id, browser, deadlin
         getattr(browser, "close", lambda: None)()
         # An unreachable portal (e.g. night maintenance) is temporary: retried next run, paused only after
         # three failed runs (finish_run). Anything else unexpected still pauses the source until reviewed.
-        category = "authentication" if code == RELOGIN else "temporary" if code == NAVIGATION_FAILED else "capability"
+        # Review 2026-12-05: a timed-out request, a busy server (429/5xx) or a listing cut by the time budget is
+        # temporary too, as the guide says ("the next run tries again").
+        temporary = code in (NAVIGATION_FAILED, "school_collection_budget") or retry.temporary(code)
+        category = "authentication" if code == RELOGIN else "temporary" if temporary else "capability"
         failure = accepted(session.submit("fail_collection", check_id=check["check_id"],
             collection_attempt_id=attempt["collection_attempt_id"], error_code=code,
             category=category,

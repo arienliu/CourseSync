@@ -43,7 +43,7 @@ def collect_mail(session, root, configuration_ref, source_id, browser, cfg, cfg_
         return {"collection": result, "data": data, "stats": stats}
     except (Rejected, OSError, ValueError, TypeError, KeyError) as error:
         code = error.code if isinstance(error, Rejected) else "mail_collection_contract_error"
-        category = "authentication" if code == RELOGIN else "temporary" if code in ("mail_navigation_failed", "mail_request_failed") else "capability"
+        category = "authentication" if code == RELOGIN else "temporary" if code in ("mail_navigation_failed", "mail_request_failed", "mail_list_not_loaded") else "capability"
         failure = accepted(session.submit("fail_collection", check_id=check["check_id"],
             collection_attempt_id=attempt["collection_attempt_id"], error_code=code, category=category,
             action_end_evidence="Webmail collection ended without admission; no request remains active"))

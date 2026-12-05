@@ -100,15 +100,29 @@ def letters(value):
     return re.sub(r"[^a-z]", "", value)
 
 
+def words(value):
+    value = unicodedata.normalize("NFKD", value or "").encode("ascii", "ignore").decode().lower()
+    return re.findall(r"[a-z]+", value)
+
+
+def has_name(found, name):
+    """`name` is one word of `found`, or two or three words in a row ("De Santis", "D'Amico"); never part of a word
+    (review 2026-12-05: "Anna" was found inside "Giovanna", "Rossi" inside "Rossini")."""
+    target = letters(name)
+    return bool(target) and any("".join(found[i:j]) == target for i in range(len(found)) for j in range(i + 1, min(len(found), i + 3) + 1))
+
+
 def teacher_for(cfg, name, address):
-    """The teacher who sent this, or None. The address must be exactly @polito.it (students are @studenti.polito.it)
-    and both the first and the last name must appear in the sender's name or address."""
+    """The teacher who sent this, or None. The address must be exactly @polito.it (students are @studenti.polito.it),
+    the last name must be in the address (name.surname@polito.it), and the first name in the address or the sender's
+    name. The shown name alone is never enough: anyone can type a teacher's name there (review 2026-12-05)."""
     local, at, domain = (address or "").strip().lower().rpartition("@")
     if not at or domain != cfg["sender_domain"] or not local:
         return None
-    key = letters(name) + "|" + letters(local)
+    in_address, in_name = words(local), words(name)
     for t in cfg["teachers"]:
-        if letters(t["last"]) in key and letters(t["first"].split()[0]) in key:
+        first = (t["first"].split() or [""])[0]
+        if has_name(in_address, t["last"]) and (has_name(in_address, first) or has_name(in_name, first)):
             return t
     return None
 
@@ -284,11 +298,16 @@ def scan_inbox(list_page, fetch, cfg, course_id, today, progress=None):
         if str(listing.get("page")) != str(page):   # never count one page twice (2026-11-05)
             raise Rejected("mail_page_not_loaded")
         stats["pages"] += 1; stats["rows"] += len(listing["rows"])
-        older = False
-        for row in listing["rows"]:
-            day = list_day(row.get("date"), today)
+        # Sorted by date, one older row means the rest are older too. In arrival order (the webmail's default) the
+        # shown date is the mail's own, and an old-dated mail can arrive today: only a page of nothing but older
+        # rows ends the scan there (review 2026-12-05).
+        by_date = listing.get("sort_col") == "date"
+        days = [list_day(row.get("date"), today) for row in listing["rows"]]
+        older = bool(days) and (any(d is not None and d < earliest for d in days) if by_date
+                                else all(d is not None and d < earliest for d in days))
+        for row, day in zip(listing["rows"], days):
             if day is not None and day < earliest:
-                older = True; continue
+                continue
             listed = str(row.get("uid")) in extra
             if day is not None and day < start and not listed:
                 continue   # before the start and not on the catch-up list: not even looked at
@@ -311,8 +330,12 @@ def scan_inbox(list_page, fetch, cfg, course_id, today, progress=None):
             if teacher_for(cfg, mail["name"], mail["address"]) is not teacher:
                 gaps.append({"code": "mail_sender_mismatch", "reference": "mail:" + mail["key"]}); continue
             if row.get("unread"): stats["unread_fetched"].append(row["uid"])
+            if mail["key"] in raws:   # the same mail delivered twice (same Message-ID): kept once (review 2026-12-05)
+                stats["duplicates"] = stats.get("duplicates", 0) + 1; continue
             kept.append((mail, teacher)); raws[mail["key"]] = raw
             if progress: progress({"kept": mail["key"]})
+        if not listing["rows"] and str(listing.get("count")) != "0":
+            raise Rejected("mail_list_not_loaded")   # an empty list is the end only if the inbox says it has no mail
         pages = listing.get("pages") or 1
         if older or page >= pages or not listing["rows"]:
             terminal = (f"Inbox list read newest first to {'a row older than ' + catch_up['from'] if older else 'its last page'}; "
@@ -388,7 +411,9 @@ def browser_class():
             finally:
                 response.dispose()
             if len(raw) > MAX_MAIL: raise Rejected("mail_size_limit")
-            if not raw or b"<html" in raw[:2000].lower(): raise Rejected("mail_source_not_received")
+            # An error or sign-in page instead of the message starts with HTML; a real message starts with its headers
+            # and may well carry an HTML part early on (review 2026-12-05).
+            if not raw or raw.lstrip()[:15].lower().startswith((b"<!doctype", b"<html")): raise Rejected("mail_source_not_received")
             return raw
 
         def still_unread(self, uids):

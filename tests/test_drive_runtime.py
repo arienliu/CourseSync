@@ -170,5 +170,38 @@ class DriveRuntimeCase(unittest.TestCase):
         self.assertEqual(c.l.one("SELECT count(*) FROM external_actions WHERE state!='ended'")[0], 0)
         self.assertTrue(Path(result["download_map"]).is_file())
 
+    def test_a_renamed_hand_in_folder_does_not_stop_the_scan(self):
+        """Review 2026-12-05: once its ID is known, a renamed 02_Deliveries is skipped by ID, not a reason to stop."""
+        from urllib.parse import parse_qs, urlsplit
+        c = self.c; seen = []; html = fixtures.AdapterCase("runTest").html; name = ["02_Deliveries"]
+        class Public:
+            def body(self, url):
+                folder = parse_qs(urlsplit(url).query)["id"][0]; seen.append(folder)
+                return html([("delivery", name[0]), ("safe", "Information")]) if folder == "root" else html([])
+        with patch("coursesync.drive_runtime.now", side_effect=lambda: c.time):
+            collect_drive(self.session(), c.root, "config/test.json", c.drive, time.monotonic() + 60, Public())
+        decide(c.l, c.drive, "safe", "collect", "user", "teacher material")
+        name[0] = "02_Deliveries_closed"; seen.clear()
+        with patch("coursesync.drive_runtime.now", side_effect=lambda: c.time):
+            result = collect_drive(self.session(), c.root, "config/test.json", c.drive, time.monotonic() + 60, Public())
+        self.assertEqual(seen, ["root", "safe"])   # the renamed hand-in folder is still never opened
+        self.assertEqual(result["collection"]["scan_state"], "complete")
+
+    def test_a_held_folder_stays_held_until_decided(self):
+        """Review 2026-12-05: the held folder was listed, so the next check took it as known and opened it."""
+        from urllib.parse import parse_qs, urlsplit
+        c = self.c; seen = []; html = fixtures.AdapterCase("runTest").html
+        class Public:
+            def body(self, url):
+                folder = parse_qs(urlsplit(url).query)["id"][0]; seen.append(folder)
+                return html([("delivery", "02_Deliveries"), ("safe", "Uploads")]) if folder == "root" else html([])
+        for _ in range(2):
+            seen.clear()
+            with patch("coursesync.drive_runtime.now", side_effect=lambda: c.time):
+                result = collect_drive(self.session(), c.root, "config/test.json", c.drive, time.monotonic() + 60, Public())
+            self.assertEqual(seen, ["root"])
+            self.assertIn({"code": "folder_held", "reference": "safe"}, result["collection"]["gaps"])
+            self.assertEqual(result["collection"]["scan_state"], "incomplete")
+
 
 if __name__ == "__main__": unittest.main()

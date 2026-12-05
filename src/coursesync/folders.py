@@ -25,6 +25,26 @@ def known_remote_ids(db, source_id):
         JOIN resources r ON r.resource_id=o.resource_id JOIN source_checks c ON c.check_id=o.check_id WHERE c.source_id=?""", (source_id,))}
 
 
+def waiting(db, source_id):
+    """IDs held by any check and not decided yet (review 2026-12-05): a held folder, and the files that were new in a
+    held batch. They were listed, so known_remote_ids has them; they must still count as new, or the next check
+    would open the folder or download the files without anyone deciding."""
+    decided = set(current_decisions(db, source_id))
+    out = set()
+    for code, ref, check_id, start in db.execute("""SELECT g.code, g.reference, g.check_id, c.observed_from FROM check_gaps g
+            JOIN source_checks c ON c.check_id=g.check_id WHERE c.source_id=? AND g.code IN ('folder_held','files_held')""", (source_id,)):
+        if ref in decided:
+            continue
+        if code == "folder_held":
+            out.add(ref)
+            continue
+        out |= {r[0] for r in db.execute("""SELECT r.remote_resource_id FROM remote_observations o JOIN resources r ON r.resource_id=o.resource_id
+            WHERE o.check_id=? AND o.parent_remote_id=? AND o.kind='file' AND NOT EXISTS (SELECT 1 FROM remote_observations p
+            JOIN source_checks q ON q.check_id=p.check_id WHERE p.resource_id=o.resource_id AND q.source_id=? AND q.observed_from<?)""",
+            (check_id, ref, source_id, start))}
+    return out
+
+
 def blocked_folders(db, source_id):
     """{name: must_exist} of a Drive source's hand-in folders, from the registered config (M7 step 2)."""
     matches = [s for s in (registered(db) or {}).get("sources", []) if s.get("source_id") == source_id]

@@ -109,6 +109,15 @@ class HoldInLedgerCase(unittest.TestCase):
         self.assertEqual(seen, ["old"])
         self.assertEqual(held(self.c.l.db, self.c.drive)[0]["files"], ["G01_final.pdf", "old.pdf"])
 
+    def test_held_files_stay_new_until_their_folder_is_decided(self):
+        """Review 2026-12-05: held files were listed, so the next check took them as known and downloaded them."""
+        from coursesync.folders import waiting
+        self.import_([entry("old", "old.pdf", "file", "root")])
+        self.c.time = "2026-10-19T10:00:01.000Z"
+        self.import_([entry("old", "old.pdf", "file", "root"), entry("new1", "G01_final.pdf", "file", "root")],
+                     gaps=[{"code": "files_held", "reference": "root"}, {"code": "folder_held", "reference": "x"}])
+        self.assertEqual(waiting(self.c.l.db, self.c.drive), {"new1", "x"})
+
     def test_decisions_are_remembered_and_newest_wins(self):
         self.import_([entry("new", "03_Group_Work", "folder", "root")])
         decide(self.c.l, self.c.drive, "new", "collect", "claude", "looks like teacher material")
