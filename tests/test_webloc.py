@@ -47,14 +47,15 @@ class WeblocCase(unittest.TestCase):
     def test_other_text_encoding_rule_remains_strict(self):
         path = self.root / "ordinary.txt"; path.write_bytes(b"\xff\xfe\x00")
         with self.assertRaisesRegex(Rejected, "invalid_text_encoding"): validate_file(path)
-        path.write_bytes(b"PK\x03\x04\x00\x00binary")   # control bytes: not text whatever the encoding
+        path.write_bytes(b"PK\x03\x04\x00\x00\xe9binary")   # not UTF-8, and control bytes rule out cp1252
         with self.assertRaisesRegex(Rejected, "invalid_text_encoding"): validate_file(path)
 
     def test_older_windows_text_is_accepted(self):
         """Review 2026-12-05: a DXF or Notepad file in the older Windows encoding was refused and never arrived."""
         for name, raw in (("plan.dxf", "  0\r\nSECTION\r\n999\r\nCittà – progetto\r\n".encode("cp1252")),
                           ("notes.txt", "Università\r\n".encode("utf-16")),
-                          ("plan2.dxf", b"AutoCAD Binary DXF\r\n\x1a\x00\x00\x01")):
+                          ("plan2.dxf", b"AutoCAD Binary DXF\r\n\x1a\x00\x00\x01"),
+                          ("ctr.txt", "Tratto\x00 CTR\r\n".encode("utf-8"))):   # a real teacher file had a stray NUL
             with self.subTest(name=name):
                 path = self.root / name; path.write_bytes(raw)
                 self.assertEqual(validate_file(path)[2], "text/plain")

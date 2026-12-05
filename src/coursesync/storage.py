@@ -35,14 +35,17 @@ CONTROL = set(range(32)) - {9, 10, 12, 13}   # bytes no text file holds (tab, li
 def is_text(data):
     """UTF-8, UTF-16 with its byte-order mark, or the older Windows encoding (cp1252) that AutoCAD's DXF and Notepad's
     'ANSI' still write (review 2026-12-05: such a file was refused, so the course file never arrived)."""
-    for encoding in ("utf-8-sig", "utf-16") if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig", "cp1252"):
+    unicode = ("utf-8-sig", "utf-16") if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig",)
+    for encoding in unicode:   # accepted as before, stray control bytes included (a teacher's CTR .txt has a NUL)
         try:
-            decoded = data.decode(encoding)
+            data.decode(encoding)
+            return True
         except UnicodeError:
             continue
-        if not any(ord(ch) in CONTROL for ch in decoded):
-            return True
-    return False
+    try:   # cp1252 decodes almost any bytes, so only text without control bytes counts
+        return not any(ord(ch) in CONTROL for ch in data.decode("cp1252"))
+    except UnicodeError:
+        return False
 
 
 def validate_file(path, expected_size=None, expected_sha256=None):
