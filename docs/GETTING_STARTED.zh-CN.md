@@ -251,6 +251,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 | `config_missing` | CourseSync 已经有数据，但你的课程列表 `config\sources.local.json` 不见了 | 把文件放回去（旁边有旧副本 `sources.old-….local.json`）；不要新建列表 |
 | `sources_cannot_be_removed_after_the_first_run` | 你的列表已被第一次运行记录；之后来源永远不会被删除 | 要让结课的课程不再每天检查，用 `course-retire`（§6.1）；要停止邮件，用 `mail-stop`（§3 b） |
 | `say_which_sources`、`unknown_source` | `source-remove` 没有指定来源，或指定的来源不在你的列表里 | 使用 `run-sources` 显示的 `source_id` |
+| `ledger_missing_with_existing_data` | 数据库 `data\state.sqlite3` 不见了，但已收集的文件还在（误删，或被杀毒软件隔离） | 不要从头开始：从回收站或杀毒软件的隔离区放回该文件，或者请 Claude 从 `data\backups` 里的备份恢复 |
+| `mail_list_not_loaded` | 网页邮箱说有邮件，却显示了空列表 | 无需处理；这算作临时故障，下一次运行会重试 |
+| `prepared_text_too_large`、`epub_part_missing`、`libreoffice_profile_unreadable` | 某个表格或电子书的文字多到无法读取，某本电子书已损坏，或者 LibreOffice 的私有设置文件已损坏 | 该文件会在报告里列为问题，并原样保留；最后一种情况请用 `support-info` 报告（§10） |
 | `storage_or_contract_error` 或其他代码 | 意外情况 | 用 `support-info` 报告（§10） |
 
 这里用到的术语在[术语表](GLOSSARY.md)中有解释（英文），设计文档见[文档列表](../README.zh-CN.md#从哪里开始读)。

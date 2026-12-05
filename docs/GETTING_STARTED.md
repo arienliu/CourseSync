@@ -251,6 +251,9 @@ A command that cannot go on prints a `reason_code` (often with `"ok": false`); `
 | `config_missing` | CourseSync has data but your course list `config\sources.local.json` is gone | Put the file back (an old copy `sources.old-….local.json` is next to it); don't start a new list |
 | `sources_cannot_be_removed_after_the_first_run` | Your list was recorded by the first run; sources are never removed after it | To stop checking a finished course daily, `course-retire` it (§6.1); to stop e-mail, `mail-stop` (§3 b) |
 | `say_which_sources`, `unknown_source` | `source-remove` was given no source, or one not on your list | Use the `source_id` shown by `run-sources` |
+| `ledger_missing_with_existing_data` | The database `data\state.sqlite3` is gone but the collected files are still there (deleted by mistake, or quarantined by an antivirus) | Don't start over: put the file back from the Recycle Bin or the antivirus's quarantine, or ask Claude to restore it from a backup in `data\backups` |
+| `mail_list_not_loaded` | The webmail said it has messages but showed an empty list | Nothing to do; it counts as a temporary failure and the next run tries again |
+| `prepared_text_too_large`, `epub_part_missing`, `libreoffice_profile_unreadable` | A spreadsheet or e-book holds more text than can be read, an e-book is damaged, or LibreOffice's private settings file is damaged | The file is listed as a problem in the report and kept as it is; for the last one, report it with `support-info` (§10) |
 | `storage_or_contract_error`, anything else | Something unexpected | Report it with `support-info` (§10) |
 
 The words used here are explained in the [glossary](GLOSSARY.md), and the design is in the [docs](../README.md#where-to-start-reading).

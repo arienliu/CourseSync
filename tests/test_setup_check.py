@@ -21,7 +21,7 @@ class SetupCheckCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="setup-check-")).resolve()   # macOS: /var is a link
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        self.folder, self.tools, self.chrome = dict(GOOD_FOLDER), dict(ALL_TOOLS), True
+        self.folder, self.tools, self.chrome, self.profile = dict(GOOD_FOLDER), dict(ALL_TOOLS), True, True
         for target, value in ((sc.support, "folder"), (sc.support, "tools"), (sc.support, "chrome")):
             patch = mock.patch.object(target, value, side_effect=self.fake(value))
             patch.start(); self.addCleanup(patch.stop)
@@ -29,7 +29,7 @@ class SetupCheckCase(unittest.TestCase):
 
     def fake(self, name):
         return {"folder": lambda root: self.folder, "tools": lambda: self.tools,
-                "chrome": lambda: {"chrome_found": self.chrome, "school_profile_exists": False}}[name]
+                "chrome": lambda: {"chrome_found": self.chrome, "school_profile_exists": self.profile}}[name]
 
     def check(self):
         return sc.setup_check(self.root)
@@ -46,6 +46,8 @@ class SetupCheckCase(unittest.TestCase):
         self.assertIn("school-setup", self.check()["next"])   # an unfinished course list is not "ready"
         (self.root / "config/sources.local.json").write_text("{}", encoding="utf-8")
         self.assertIn("run CourseSync", self.check()["next"])
+        self.profile = False   # review 2026-12-05: the remembered sign-in (guide step 4) comes before "ready"
+        self.assertIn("school-login --source", self.check()["next"])
 
     @unittest.skipUnless(os.name == "nt", "winget (macOS: test_system)")
     def test_missing_tools_are_listed_once_per_package(self):
@@ -71,9 +73,9 @@ class SetupCheckCase(unittest.TestCase):
                        r"G:\My Drive\CourseSync"):
             self.assertEqual([p["reason_code"] for p in sc.setup_check(synced)["problems"]], ["synced_folder"], synced)
         self.assertEqual(sc.setup_check(r"D:\boxes\CourseSync")["problems"], [])
-        self.folder["path_length"] = 45
+        self.folder["path_length"] = 50
         self.assertEqual(self.codes(), []); self.assertEqual(self.codes("warnings"), ["folder_path_long"])
-        self.folder["path_length"] = 61
+        self.folder["path_length"] = 51
         self.assertEqual(self.codes(), ["folder_path_too_long"])
         self.folder.update(path_length=14, path_is_ascii=False, localappdata_is_ascii=False, free_disk_gb=3.0)
         self.assertEqual(self.codes(), [])

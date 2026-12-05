@@ -26,7 +26,7 @@ foreach ($name in "library", "reports", "wiki", "my-work") {
     if ($null -eq $item) {
         New-Item -ItemType Junction -Path $link -Target $target | Out-Null
         Write-Output "made     vault\$name -> data\$name"
-    } elseif ($item.LinkType -eq "Junction" -and (Resolve-Path $item.Target[0]).Path -eq (Resolve-Path $target).Path) {
+    } elseif ($item.LinkType -eq "Junction" -and (Resolve-Path @($item.Target)[0]).Path -eq (Resolve-Path $target).Path) {
         Write-Output "ok       vault\$name -> data\$name"
     } else {
         throw "vault\$name exists but is not a junction to data\$name - left as it is; please check it."

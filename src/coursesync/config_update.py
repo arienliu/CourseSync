@@ -230,11 +230,24 @@ def config_update(root, relative, apply=False):
         mutex.close()
         raise Rejected("project_mutex_busy")
     ledger = None
+    # Review 2026-12-05: before the first run there is nothing to accept; the first run records the config as it is.
+    first = {"recorded_by_a_run": False, "applied": False,
+             "note": "No run has recorded a course list yet: the first run takes it as it is, so nothing needs accepting"}
     try:
-        ledger = Ledger(root)
+        try:
+            ledger = Ledger(root)
+        except Rejected as e:
+            if e.code != "ledger_not_initialized":
+                raise
+            originals = Paths(root).inside("data/originals")
+            if originals.is_dir() and any(originals.iterdir()):
+                raise Rejected("ledger_missing_with_existing_data") from None
+            return first
         owner = ledger.one("SELECT normal_closed FROM ownership", required=False)
         if owner and not owner["normal_closed"]:
             raise Rejected("config_update_requires_idle_ledger")
+        if ledger.one("SELECT 1 FROM sources LIMIT 1", required=False) is None:
+            return first
         plan = plan_config(ledger, relative)
         result = apply_config(ledger, plan) if apply else {"applied": False}
         return {**plan, **result}

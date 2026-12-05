@@ -31,7 +31,7 @@ Claude does the installing and stops when it needs you: to say yes to installing
 
 ### 2. Get the code
 
-- Clone into the folder this session was opened in, if it is short (under about 30 characters), local, and not inside OneDrive, Google Drive or Dropbox: `git clone https://github.com/arienliu/CourseSync.git`. Otherwise **Student:** ask them to open Claude Code again in a folder like `D:\` (step 1 for students) and paste the line again. Longer folders give warnings and over 60 characters stop the setup; synced folders break the files; letters with accents give a warning.
+- Clone into the folder this session was opened in, if it is short (under about 30 characters), local, and not inside OneDrive, Google Drive or Dropbox: `git clone https://github.com/arienliu/CourseSync.git`. Otherwise **Student:** ask them to open Claude Code again in a folder like `D:\` (step 1 for students) and paste the line again. Longer folders give warnings and over 50 characters stop the setup; synced folders break the files; letters with accents give a warning.
 - **A `CourseSync` folder is already there?** If it is a clone of this repository (`git -C CourseSync remote -v` shows `arienliu/CourseSync`), update it with `git -C CourseSync pull` and go on with step 3; if not, ask the student.
 - All later commands run inside `CourseSync`. Read `CourseSync\CLAUDE.md` now: its rules (especially *Rules that must never be broken*) apply to the rest of the setup. This session was not started in that folder, so it did not load by itself.
 

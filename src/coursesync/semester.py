@@ -19,7 +19,7 @@ import re
 from datetime import date
 from pathlib import Path
 from .common import Paths, Rejected, parse, sha
-from .config_update import change_config, idle_ledger, keep_and_write
+from .config_update import change_config, idle_ledger, keep_and_write, place
 from .mail import letters
 from .retired import retired_on, stopped_on
 
@@ -154,11 +154,18 @@ def accept_proposal(root, apply=False, config=CONFIG, mail_config=MAIL_CONFIG):
             # Review 2026-12-04: a proposal is a whole config. What the user took out since (source-remove, all e-mail)
             # must not come back with it: a source an older kept copy of the config had is not added again, and with
             # no e-mail source left (source-remove --all-mail) no e-mail source is added (teacher-add opts back in).
-            removed = {s["source_id"] for old in kept_versions(paths, config) for s in old.get("sources", [])} - sources
+            # Review 2026-12-05: compared by the place a source collects from too, not only its ID: a proposal that names
+            # the same page or folder with another ID neither brings a removed one back nor lists it twice.
+            places = {place(s) for s in cfg["sources"]} - {None}
+            kept = [s for old in kept_versions(paths, config) for s in old.get("sources", [])]
+            removed = {s["source_id"] for s in kept} - sources
+            removed_places = {place(s) for s in kept} - places - {None}
             no_mail = not any(s.get("kind") == "polito_mail" for s in cfg["sources"])
             for s in new["sources"]:
                 if s["source_id"] not in sources:
-                    if s["source_id"] in removed:
+                    if place(s) in places:
+                        out.setdefault("already_listed", []).append(s["source_id"]); continue
+                    if s["source_id"] in removed or place(s) in removed_places:
                         out.setdefault("removed_not_added_again", []).append(s["source_id"]); continue
                     if s.get("kind") == "polito_mail" and no_mail:
                         out.setdefault("mail_not_added", []).append(s["source_id"]); continue

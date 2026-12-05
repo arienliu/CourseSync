@@ -70,4 +70,17 @@ class ConfigUpdateCase(unittest.TestCase):
         self.assertIsNotNone(self.c.l.one("SELECT 1 FROM sources WHERE source_id='drive_extra'", required=False))
 
 
+
+class BeforeTheFirstRunCase(unittest.TestCase):
+    def test_nothing_to_accept_before_the_first_run(self):
+        """Review 2026-12-05: config-update before any run stopped with ledger_not_initialized."""
+        import shutil, tempfile
+        from coursesync.config_update import config_update
+        root = Path(tempfile.mkdtemp(prefix="cfg-first-")); self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertEqual(config_update(root, "config/sources.local.json")["recorded_by_a_run"], False)
+        (root / "data/originals/abc").mkdir(parents=True); (root / "data/originals/abc/original.pdf").write_bytes(b"%PDF-")
+        with self.assertRaisesRegex(Rejected, "ledger_missing_with_existing_data"):
+            config_update(root, "config/sources.local.json")
+
+
 if __name__ == "__main__": unittest.main()

@@ -13,7 +13,8 @@ from . import system
 from .tools import TOOLS, install
 
 SHORT_PATH = 30     # the guide's advice: CourseSync's own file names are long, and paths over 240 characters are refused
-LONG_PATH = 60      # beyond this, deep course folders will hit the 240-character limit
+LONG_PATH = 50      # beyond this, deep course folders hit the 240-character limit (review 2026-12-05: the deepest
+                    # paths CourseSync writes need a project folder of at most about 52 characters)
 LOW_DISK_GB = 10    # a semester's files are a few gigabytes
 # Folder names that sync tools use. Python does not see OneDrive's placeholder folders as links (checked on Windows 11),
 # so a synced folder is recognised by the OneDrive variables (support.folder) and by these names in the path.
@@ -70,7 +71,8 @@ def setup_check(root):
         import playwright.sync_api  # noqa: F401  (only whether it can be imported)
     except ImportError:
         problems.append(problem("playwright_not_installed", f"{system.venv_python()} -m pip install -r requirements.txt"))
-    if not support.chrome()["chrome_found"]:
+    chrome = support.chrome()
+    if not chrome["chrome_found"]:
         problems.append(problem("chrome_not_found", "Install Google Chrome from https://www.google.com/chrome/ in the normal way"))
     if shutil.which("git") is None:
         warnings.append(problem("git_not_found", "Install Git (https://git-scm.com/download/win) to update CourseSync later"
@@ -94,8 +96,11 @@ def setup_check(root):
     config = root / "config" / "sources.local.json"
     if problems:
         step = "fix the problems above, then run setup again"
-    elif config.is_file() and b"REPLACE_WITH_" not in config.read_bytes():   # a finished course list
-        step = "ready: say 'run CourseSync' in Claude Code"
-    else:
+    elif not (config.is_file() and b"REPLACE_WITH_" not in config.read_bytes()):   # no finished course list yet
         step = f"find your courses: {system.venv_python()} scripts/coursesync.py school-setup (guide step 3)"
+    elif not chrome.get("school_profile_exists"):   # review 2026-12-05: "ready" came before the remembered sign-in
+        step = (f"remember your school sign-in: {system.venv_python()} scripts/coursesync.py school-login --source "
+                "<any polito_… ID from your course list> (guide step 4)")
+    else:
+        step = "ready: say 'run CourseSync' in Claude Code"
     return {"ok": not problems, "problems": problems, "warnings": warnings, "missing_tools": missing, "next": step}

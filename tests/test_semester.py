@@ -180,6 +180,22 @@ class SemesterCase(unittest.TestCase):
         self.assertEqual((out["sources_added"], out["courses_added"], out["mail_not_added"]), (["polito_robotics"], ["robotics"], ["mail_robotics"]))
         self.assertFalse(any(s["kind"] == "polito_mail" for s in self.cfg()["sources"]))
 
+    def test_a_page_proposed_under_another_id_is_the_same_page(self):
+        """Review 2026-12-05: removed and listed sources were compared by ID only, so a page school-setup named
+        differently came back after source-remove, or would have been listed twice."""
+        page = next(s for s in self.cfg()["sources"] if s["kind"] == "polito_course")
+        def renamed(cfg):
+            for s in cfg["sources"]:
+                if s["source_id"] == page["source_id"]: s["source_id"] = "polito_renamed_page"
+        self.write_proposal("sources.proposed.local.json", renamed)
+        out = self.accept()
+        self.assertEqual((out["sources_added"], out["already_listed"]), ([], ["polito_renamed_page"]))
+        old = self.cfg(); (self.root / "config/test.json.old-20261101T090000").write_bytes(encoded(old))
+        cfg = self.cfg(); cfg["sources"] = [s for s in cfg["sources"] if s["source_id"] != page["source_id"]]
+        (self.root / CONFIG).write_bytes(encoded(cfg))   # as if source-remove had taken the page out
+        out = self.accept()
+        self.assertEqual(out["sources_added"], []); self.assertIn("polito_renamed_page", out["removed_not_added_again"])
+
     def test_the_same_place_twice_is_refused_and_course_settings_are_shown(self):
         """Review 2026-12-04: a second source for a page already listed is refused; a course's own settings
         (wiki folder, prefix, hints) are listed among the changes like a source's."""
