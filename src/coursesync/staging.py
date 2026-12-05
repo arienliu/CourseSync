@@ -48,6 +48,8 @@ def summary(plan, applied):
 
 
 def apply_staging(paths, plan):
+    # The log comes first (review 2026-12-05): a crash halfway through deleting still leaves the list of what was planned.
+    paths.immutable("data/logs/staging/" + uid("S") + ".json", encoded({**summary(plan, True), "to_delete": plan["delete"], "recorded_at": now()}))
     for item in plan["delete"]:
         p = paths.inside(item["path"])
         if p.is_file():
@@ -58,7 +60,6 @@ def apply_staging(paths, plan):
     for folder in (staging.iterdir() if staging.is_dir() else ()):
         if folder.is_dir() and not any(folder.iterdir()):   # left by attempts that failed before writing a file
             folder.rmdir()
-    paths.immutable("data/logs/staging/" + uid("S") + ".json", encoded({**summary(plan, True), "deleted": plan["delete"], "recorded_at": now()}))
     return summary(plan, True)
 
 

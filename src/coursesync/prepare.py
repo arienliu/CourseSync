@@ -184,11 +184,39 @@ def stop_tree(proc):
     except subprocess.TimeoutExpired: pass
 
 
+# CourseSync's own LibreOffice profile converts files from the internet: no macros ever run, and links to outside
+# content are not followed while converting (review 2026-12-05).
+LO_SETTINGS = (
+    ("/org.openoffice.Office.Common/Security/Scripting", "DisableMacrosExecution", "true"),
+    ("/org.openoffice.Office.Common/Security/Scripting", "MacroSecurityLevel", "3"),
+    ("/org.openoffice.Office.Common/Security/Scripting", "BlockUntrustedRefererLinks", "true"),
+)
+
+
+def harden_profile(profile=None):
+    """Put LO_SETTINGS into the profile's registrymodifications.xcu (made if missing); settings already there stay."""
+    path = Path(profile or LO_PROFILE) / "user" / "registrymodifications.xcu"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = path.read_text(encoding="utf-8") if path.is_file() else (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/registry" '
+        'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n</oor:items>\n')
+    missing = [f'<item oor:path="{where}"><prop oor:name="{name}" oor:op="fuse"><value>{value}</value></prop></item>\n'
+               for where, name, value in LO_SETTINGS if f'oor:name="{name}"' not in text]
+    if not missing:
+        return
+    if "</oor:items>" not in text:
+        raise Rejected("libreoffice_profile_unreadable")
+    part = path.with_name(path.name + ".part")
+    part.write_text(text.replace("</oor:items>", "".join(missing) + "</oor:items>", 1), encoding="utf-8")
+    part.replace(path)
+
+
 def libreoffice(source, outdir, target="pdf"):
     """Convert one file with LibreOffice, headless, with CourseSync's own profile. Returns the new file.
     Its output is not read: with a pipe, Windows waited for soffice.bin to close it, so the 300 s limit never
     stopped a hung conversion (review 2026-12-05); now the whole program tree is stopped at the limit."""
     LO_PROFILE.mkdir(parents=True, exist_ok=True)
+    harden_profile()
     convert_to = IMPRESS_PDF if target == "pdf" and Path(source).suffix.lower() in PRESENTATION else target
     args = [tools.require("soffice"), "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
             "-env:UserInstallation=" + LO_PROFILE.as_uri(), "--convert-to", convert_to, "--outdir", str(outdir), str(source)]

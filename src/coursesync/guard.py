@@ -26,7 +26,12 @@ def process_birth(pid):
     kernel.WaitForSingleObject.restype = ctypes.c_uint32
     handle = kernel.OpenProcess(0x1000 | 0x100000, False, pid)
     if not handle:
-        if ctypes.get_last_error() == 87: return None
+        error = ctypes.get_last_error()
+        if error == 87: return None
+        # Access denied: a protected or SYSTEM process reuses the number. CourseSync's own guard and coordinator run
+        # as this user and can always be opened, so this is never one of them (review 2026-12-05: after a crash
+        # this blocked every start until the other process ended).
+        if error == 5 and pid != os.getpid(): return "inaccessible:" + str(pid)
         raise Rejected("process_identity_unobservable")
     times = [ctypes.c_uint64() for _ in range(4)]
     try:
@@ -153,7 +158,11 @@ def run_guard(root, parent_pid, parent_birth, recovery=None):
     service = None
     reason = None
     try:
-        ledger = Ledger(root, initialize=mutex.acquired)
+        try:
+            ledger = Ledger(root, initialize=mutex.acquired)
+        except Rejected as e:   # e.g. incompatible_schema: said to the caller, not lost in the guard's stderr (review 2026-12-05)
+            print(encoded({"ready": False, "reason_code": e.code, "detail": e.detail}).decode(), flush=True)
+            return
         if mutex.acquired:
             try:
                 identity = claim(ledger, parent_pid, parent_birth, recovery)
@@ -232,6 +241,10 @@ class Session:
             raise Rejected("guard_start_failed")
         self.ready = parse(line)
         self.run_id = None
+        if self.ready.get("ready") is False:   # the ledger could not be opened: its own reason, e.g. "run migrate"
+            self.process.wait(timeout=10)
+            for stream in (self.process.stdin, self.process.stdout, self.process.stderr): stream.close()
+            raise Rejected(self.ready.get("reason_code") or "guard_start_failed", self.ready.get("detail") or "")
 
     def call(self, message):
         self.process.stdin.write(encoded(message) + b"\n")

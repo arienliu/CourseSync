@@ -53,16 +53,23 @@ def plan_purge(ledger, paths, source_id, folder_id):
     purge_ids = {v["version_id"] for v in versions}
     done = {r[0] for r in ledger.db.execute("SELECT version_id FROM purges")}
     for v in versions:
-        # Same bytes also archived for a file outside this folder (e.g. a teacher copy): keep the original.
-        others = ledger.db.execute("SELECT version_id FROM resource_versions WHERE (original_ref=? OR content_sha256=?)",
-            (v["original_ref"], v["content_sha256"])).fetchall()
+        # Each file has its own archived original (service.py: the archive path includes the file's remote id), so
+        # only a version sharing this very original keeps it (review 2026-12-05: matching on content kept a student
+        # upload whenever a teacher had posted the same bytes, which protected nothing).
+        others = ledger.db.execute("SELECT version_id FROM resource_versions WHERE original_ref=?", (v["original_ref"],)).fetchall()
         v["keep_original"] = any(o[0] not in purge_ids for o in others)
+        # The prepared copies (data/prepared/<sha256>/: a converted PDF, a ZIP's files) are shared by content: they go
+        # too, unless a file that stays has the same content (R10: "originals and any temporary copies").
+        same = ledger.db.execute("SELECT version_id FROM resource_versions WHERE content_sha256=?", (v["content_sha256"],)).fetchall()
+        v["content_kept"] = any(o[0] not in purge_ids for o in same)   # a file that stays has these bytes too
+        prepared = f"data/prepared/{v['content_sha256']}"
+        v["prepared"] = prepared if not v["content_kept"] and paths.inside(prepared).is_dir() else None
         v["name"] = files[v["resource_id"]]["display_name"]
         v["already_recorded"] = v["version_id"] in done
         v["staging"] = []
     by_hash = {}
     for v in versions:
-        if not v["keep_original"]:
+        if not v["keep_original"] and not v["content_kept"]:   # staging copies are found by content, like prepared ones
             by_hash.setdefault((v["size"], v["content_sha256"]), []).append(v)
     sizes = {k[0] for k in by_hash}
     staging = paths.inside("data/staging")
@@ -87,6 +94,7 @@ def summary(plan, applied):
             "originals_kept_shared": sum(1 for x in v if x["keep_original"]),
             "bytes": sum(x["size"] for x in v if not x["keep_original"]),
             "staging_copies": sum(len(x["staging"]) for x in v),
+            "prepared_copies": len({x["prepared"] for x in v if x.get("prepared")}),
             "already_recorded": sum(1 for x in v if x["already_recorded"]),
             "examples": [x["name"] for x in v[:5]]}
 
@@ -118,7 +126,15 @@ def apply_purge(ledger, paths, plan):
                 p.unlink()
             if relative.startswith("data/staging/") and p.parent.is_dir() and not any(p.parent.iterdir()):
                 p.parent.rmdir()
+    for prepared in sorted({v["prepared"] for v in plan["versions"] if v.get("prepared")}):
+        folder = paths.inside(prepared)
+        if folder.is_dir():
+            for p in sorted(folder.rglob("*"), reverse=True):   # files first, then their folders
+                writable(p) if p.is_file() else None
+                p.unlink() if p.is_file() else p.rmdir()
+            folder.rmdir()
     left = [v["path"] for v in plan["versions"] if not v["keep_original"] and paths.inside(v["path"]).exists()]
+    left += [v["prepared"] for v in plan["versions"] if v.get("prepared") and paths.inside(v["prepared"]).exists()]
     left += [s for v in plan["versions"] for s in v["staging"] if paths.inside(s).exists()]
     if left:
         raise Rejected("purge_incomplete", str(len(left)))

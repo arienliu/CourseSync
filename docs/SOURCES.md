@@ -102,7 +102,7 @@ Students upload exercises into this Drive folder, so new folders need a look bef
 - A folder with **≥ 10** (`HOLD_BATCH`) new files in one check becomes the gap `files_held`: the files are listed but those new files are not downloaded; files known from before still re-download.
 - **Added 2026-11-18 (D64):** a new folder at any depth whose name matches `SUBMISSION_FOLDER` is held the same way (`folder_held`), and **≥ 2** (`GROUP_WORK_FILES`) new files matching `GROUP_WORK_FILE` make `files_held` even below 10. Both patterns are in `common.py`. A trusted (`collect`) folder skips both checks.
 - Claude judges from **names only** — the folder name, plus file names for a batch — and never opens or downloads anything to decide.
-- Decisions live in the database table `folder_decisions` (schema v4), not in the config, because the program writes them (D30). Rows are only added; the newest per folder counts. `collect` = trusted folder (opened; no batch check inside it); `block` = never opened.
+- Decisions live in the database table `folder_decisions` (schema v4), not in the config, because the program writes them (D30). Rows are only added; the newest per folder counts. `collect` = trusted folder (opened; no batch check inside it); `block` = never opened. Since the review of 2026-12-05 only the **user's** `collect` turns the batch checks off: a folder Claude approved from its name (which a classmate may have chosen) is opened, but a big or group-work batch inside it is still held.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/coursesync.py drive-folders --source drive_city_territory_sample
@@ -128,7 +128,7 @@ Any strong signal, or doubt → hold and ask. Asking once too often is better th
 `purge-student-uploads --source <id> --folder <id> [--apply]` — a dry run unless `--apply` is given:
 
 1. finds every resource under that folder in the ledger;
-2. deletes their originals and any staging copies — **except** an original whose content is also used by a non-student file (same SHA-256), which stays;
+2. deletes their originals, staging copies and prepared copies (`data/prepared/<sha256>/`: a converted PDF, a ZIP's files). Each file has its own original, so a file in the folder always loses its own; staging and prepared copies, which are found by content, stay when a file outside the folder has the same bytes (e.g. a teacher's brief copied into it). Before the review of 2026-12-05 an original with a twin elsewhere was kept, which protected nothing, and prepared copies were left behind;
 3. records each deletion in a `purges` table (resource, content checksum, path, reason, time) and marks the resources out of scope;
 4. never deletes anything outside that folder, and never reads the files; refuses a folder that is not blocked — on the built-in block list, or blocked with `drive-folders --decide block` (D64). So a sub-folder found later is first blocked (never collected again), then purged.
 

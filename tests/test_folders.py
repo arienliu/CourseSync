@@ -20,7 +20,7 @@ def html(folders, files=()):
 
 
 class CollectorHoldCase(unittest.TestCase):
-    def run_listing(self, folders, known, trusted=(), files_in_info=0):
+    def run_listing(self, folders, known, trusted=(), files_in_info=0, checked=()):
         seen = []
         class Public:
             def body(self, url):
@@ -28,7 +28,7 @@ class CollectorHoldCase(unittest.TestCase):
                 if folder == "root": return html(folders)
                 return html([], [(f"f{i}", f"lecture{i}.pdf") for i in range(files_in_info)]) if folder == "info" else html([])
         result, _ = collect_public_drive({"folder_id": "root", "blocked_folders": [{"name": "02_Deliveries", "must_exist": True}, {"name": "Studio C", "must_exist": False}]}, lambda: "2026-10-20T10:00:00.000Z", lambda f, b: None, Public(),
-                                         known_ids=set(known), trusted_ids=set(trusted))
+                                         known_ids=set(known), trusted_ids=set(trusted), checked_ids=set(checked))
         return result, seen
 
     def test_new_top_folder_is_listed_but_not_opened(self):
@@ -49,6 +49,13 @@ class CollectorHoldCase(unittest.TestCase):
         self.assertEqual(result["gaps"], [])
         result, _ = self.run_listing([("delivery", "02_Deliveries"), ("info", "01_Information")], {"delivery", "info"}, trusted={"info"}, files_in_info=HOLD_BATCH)
         self.assertEqual(result["gaps"], [])
+
+    def test_a_folder_claude_approved_keeps_its_batch_checks(self):
+        """Review 2026-12-05: Claude judges from a name a classmate may have chosen; only the user's collect trusts."""
+        result, seen = self.run_listing([("delivery", "02_Deliveries"), ("info", "01_Information")], {"delivery", "info"},
+                                        trusted={"info"}, checked={"info"}, files_in_info=HOLD_BATCH)
+        self.assertEqual(seen, ["root", "info"])   # opened
+        self.assertIn({"code": "files_held", "reference": "info"}, result["gaps"])   # but its big batch still held
 
     def run_inside_info(self, info_folders=(), info_files=(), known=("delivery", "info")):
         """root/ 02_Deliveries/  01_Information/ <info_folders> <info_files>"""

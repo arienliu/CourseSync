@@ -90,4 +90,36 @@ class MacCase(unittest.TestCase):
             self.assertEqual(system.venv_python(), ".venv/bin/python")   # what the fixes and "next" tell a Mac user
 
 
+class MissingLedgerCase(unittest.TestCase):
+    def test_collected_files_without_their_database_are_never_started_over(self):
+        """Review 2026-12-05: a deleted or quarantined database made a new empty ledger beside the old files."""
+        from coursesync.ledger import Ledger
+        root = Path(tempfile.mkdtemp(prefix="ledger-"))
+        try:
+            (root / "data/originals/abc").mkdir(parents=True); (root / "data/originals/abc/original.pdf").write_bytes(b"%PDF-")
+            with self.assertRaises(Rejected) as e:
+                Ledger(root, initialize=True)
+            self.assertEqual(e.exception.code, "ledger_missing_with_existing_data")
+            self.assertFalse((root / "data/state.sqlite3").exists())
+            from coursesync.guard import Session   # the guard says why, instead of a bare guard_start_failed
+            with self.assertRaises(Rejected) as e:
+                Session(root)
+            self.assertEqual(e.exception.code, "ledger_missing_with_existing_data")
+        finally:
+            import shutil; shutil.rmtree(root)
+
+
+@unittest.skipUnless(os.name == "nt", "Windows process handles")
+class ProcessIdentityCase(unittest.TestCase):
+    def test_no_running_process_blocks_recovery(self):
+        """Review 2026-12-05: a protected process that reused an old guard's number made every start fail."""
+        import csv, io
+        from coursesync.guard import process_birth
+        listing = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout
+        for row in csv.reader(io.StringIO(listing)):
+            if len(row) > 1 and row[1].isdecimal():
+                process_birth(int(row[1]))   # never raises process_identity_unobservable
+        self.assertTrue(process_birth(os.getpid()).isdecimal())   # our own process is always readable
+
+
 if __name__ == "__main__": unittest.main()

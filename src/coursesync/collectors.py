@@ -162,20 +162,22 @@ def blocked_root_folders(entries, excluded, gaps, rules, resolved=()):
     return stop
 
 
-def hold_new(entries, folder, at_root, known, trusted, excluded, held, gaps):
+def hold_new(entries, folder, at_root, known, trusted, excluded, held, gaps, checked=()):
     """New top-level folders are listed but not opened; a folder gaining HOLD_BATCH+ new files has them held (R8, R9).
     D64: a new folder at any depth whose name looks like a hand-in place is held too, and a folder gaining
-    GROUP_WORK_FILES+ new files named like group work ("Group05.pdf") has them held even in a small batch."""
+    GROUP_WORK_FILES+ new files named like group work ("Group05.pdf") has them held even in a small batch.
+    `checked`: approved folders that still get the batch checks (Claude approved them from their name alone, review
+    2026-12-05); only the user's own `collect` turns them off."""
     for e in entries:
         if e["kind"]=="folder" and e["remote_id"] not in known and e["remote_id"] not in excluded and e["remote_id"] not in trusted \
                 and (at_root or SUBMISSION_FOLDER.search(e["name"])):
             held.add(e["remote_id"]);gaps.append({"code":"folder_held","reference":e["remote_id"]})
     new_files=[e for e in entries if e["kind"]=="file" and e["remote_id"] not in known]
-    if folder not in trusted and (len(new_files)>=HOLD_BATCH or sum(1 for e in new_files if GROUP_WORK_FILE.search(e["name"]))>=GROUP_WORK_FILES):
+    if (folder not in trusted or folder in checked) and (len(new_files)>=HOLD_BATCH or sum(1 for e in new_files if GROUP_WORK_FILE.search(e["name"]))>=GROUP_WORK_FILES):
         gaps.append({"code":"files_held","reference":folder})
 
 
-def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=()):
+def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=(),checked_ids=()):
     """Guarded caller supplies clock and immutable raw capture sink. Never enters deliveries."""
     transport=transport or Transport(GOOGLE_HOSTS)
     root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[]
@@ -195,7 +197,7 @@ def collect_public_drive(settings, clock, save_raw, transport=None, limit=50,dea
         if folder==root:
             ambiguous=blocked_root_folders(b["entries"],excluded,gaps,rules,resolved_names)
             if ambiguous:break
-        if known_ids is not None:hold_new(b["entries"],folder,folder==root,known_ids,trusted,excluded,held,gaps)
+        if known_ids is not None:hold_new(b["entries"],folder,folder==root,known_ids,trusted,excluded,held,gaps,checked_ids)
         for e in b["entries"]:
             if e["kind"]=="folder" and e["remote_id"] not in excluded and e["remote_id"] not in held:pending.append((e["remote_id"],folder))
     gaps.extend({"code":"batch_limit","reference":p[0]} for p in pending)
@@ -207,7 +209,7 @@ def make_manifest(collection, check, attempt):
             "configuration_revision":check["configuration_revision"],"collection_attempt_id":attempt["collection_attempt_id"]}
 
 
-def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=()):
+def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,excluded_ids=(),known_ids=None,trusted_ids=(),resolved_names=(),checked_ids=()):
     """API pagination with exact source fields; caller owns guard and API key."""
     root=settings["folder_id"];rules=blocked_rules(settings);pending=[(root,None)];visited=set();batches=[];downloads={};gaps=[];excluded=set(excluded_ids);held=set();trusted=set(trusted_ids)
     while pending and len(batches)<limit:
@@ -249,7 +251,7 @@ def collect_drive_api(settings, api, clock, save_raw, limit=50,deadline=None,exc
             if not closed:
                 gaps.append({"code":"excluded_subtree_ambiguous","reference":next(iter(rules),root)});break
             if blocked_root_folders(folder_entries,excluded,gaps,rules,resolved_names):break
-        if known_ids is not None and closed:hold_new(folder_entries,folder,folder==root,known_ids,trusted,excluded,held,gaps)
+        if known_ids is not None and closed:hold_new(folder_entries,folder,folder==root,known_ids,trusted,excluded,held,gaps,checked_ids)
         for e in folder_entries:
             if e["kind"]=="folder" and e["remote_id"] not in excluded and e["remote_id"] not in held:pending.append((e["remote_id"],folder))
         if not closed:gaps.append({"code":"batch_limit","reference":folder})

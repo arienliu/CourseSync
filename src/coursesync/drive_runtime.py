@@ -35,6 +35,8 @@ def folder_context(root, source_id):
         return {"known": known_remote_ids(db, source_id) - waiting(db, source_id),   # held, undecided: still new
                 "blocked": builtin_blocked_ids(db, source_id) | {f for f, d in decisions.items() if d["decision"] == "block"},
                 "trusted": {f for f, d in decisions.items() if d["decision"] == "collect"},
+                # Approved by Claude from a name a classmate may have chosen: opened, but its batches still checked.
+                "checked": {f for f, d in decisions.items() if d["decision"] == "collect" and d["decided_by"] != "user"},
                 "resolved": {r[0] for r in db.execute("SELECT relative_path FROM scope_resolutions WHERE source_id=?", (source_id,))},
                 "revision": (db.execute("SELECT configuration_revision FROM sources WHERE source_id=?", (source_id,)).fetchone() or [None])[0]}
 
@@ -63,7 +65,7 @@ def collect_drive(session, root, configuration_ref, source_id, deadline, transpo
         until = datetime.now(timezone.utc) + timedelta(seconds=max(0, deadline - time.monotonic()))
         def save_raw(folder, raw): paths.immutable("data/collection/raw/" + sha(raw) + ".html", raw)
         collection, downloads = collect_public_drive(settings, now, save_raw, transport=transport, deadline=until,
-            excluded_ids=context["blocked"], known_ids=context["known"], trusted_ids=context["trusted"], resolved_names=context["resolved"])
+            excluded_ids=context["blocked"], known_ids=context["known"], trusted_ids=context["trusted"], resolved_names=context["resolved"], checked_ids=context["checked"])
         raw = encoded(make_manifest(collection, check, attempt))
         path = paths.immutable("data/collection/input/" + sha(raw) + ".json", raw)
         links = paths.immutable("data/collection/input/" + sha(raw) + "-downloads.json", encoded(downloads))

@@ -71,6 +71,19 @@ class CutOffCase(unittest.TestCase):
         t = Transport({"drive.google.com"}); t.open = lambda url, method="GET", headers=None: Response()
         return t
 
+    def test_a_dropped_connection_is_a_temporary_network_failure(self):
+        """Review 2026-12-05: urllib does not wrap RemoteDisconnected or an SSL error mid-read; they escaped raw."""
+        import ssl
+        class Opener:
+            def open(self, request, timeout=None): raise http.client.RemoteDisconnected("closed")
+        t = Transport({"drive.google.com"}, opener=Opener())
+        with self.assertRaises(Rejected) as caught:
+            t.body("https://drive.google.com/x")
+        self.assertEqual(caught.exception.code, "network_unavailable")
+        def broken(): raise ssl.SSLError("bad record mac")
+        self.assertEqual(self.download(self.transport(broken))[0], "network_unavailable")
+        self.assertTrue(retry.temporary("network_unavailable"))
+
     def download(self, t):
         target = self.dir / "A1" / "original.pdf"
         with self.assertRaises(Rejected) as caught:

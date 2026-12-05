@@ -29,6 +29,8 @@ def apply_policies(ledger, paths, changes):
     if any(c["readings"] for c in changes):
         raise Rejected("policy_change_after_reading_started")  # never silently drop or invent reading progress
     basis = POLICY_BASIS + "; revised " + now()[:10] + " by revise-policies"
+    if changes:   # the old values are logged before they change (review 2026-12-05), so a crash never loses them
+        paths.immutable("data/logs/policy/" + uid("P") + ".json", encoded({"revision": POLICY_REVISION, "changes": changes, "recorded_at": now()}))
     try:
         ledger.db.execute("BEGIN IMMEDIATE")
         for c in changes:
@@ -39,8 +41,6 @@ def apply_policies(ledger, paths, changes):
         ledger.db.commit()
     except BaseException:
         ledger.db.rollback(); raise
-    if changes:
-        paths.immutable("data/logs/policy/" + uid("P") + ".json", encoded({"revision": POLICY_REVISION, "changes": changes, "recorded_at": now()}))
 
 
 def summary(changes, applied):

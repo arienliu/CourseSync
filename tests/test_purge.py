@@ -66,7 +66,9 @@ class PurgeCase(unittest.TestCase):
     def test_dry_run_changes_nothing(self):
         before = sorted(p for p in (self.c.root / "data").rglob("*") if p.is_file())
         s = summary(plan_purge(self.c.l, self.paths, self.c.drive, "studio"), False)
-        self.assertEqual((s["files"], s["versions"], s["originals_to_delete"], s["originals_kept_shared"]), (3, 3, 2, 1))
+        # The teacher's copy inside the blocked folder has its own original: it goes too (review 2026-12-05); the
+        # teacher's brief in Information keeps its own original, staging copy and prepared copy.
+        self.assertEqual((s["files"], s["versions"], s["originals_to_delete"], s["originals_kept_shared"]), (3, 3, 3, 0))
         self.assertEqual(s["staging_copies"], 2)
         self.assertEqual(sorted(p for p in (self.c.root / "data").rglob("*") if p.is_file()), before)
         self.assertEqual(self.c.l.one("SELECT count(*) FROM purges")[0], 0)
@@ -81,8 +83,19 @@ class PurgeCase(unittest.TestCase):
         staged = [p.read_bytes() for p in (self.c.root / "data/staging").rglob("*") if p.is_file()]
         self.assertNotIn(STUDENT_1, staged); self.assertNotIn(STUDENT_2, staged); self.assertIn(TEACHER, staged)
         rows = self.c.l.db.execute("SELECT original_deleted, count(*) FROM purges GROUP BY 1 ORDER BY 1").fetchall()
-        self.assertEqual([tuple(x) for x in rows], [(0, 1), (1, 2)])
+        self.assertEqual([tuple(x) for x in rows], [(1, 3)])
         self.assertEqual(len(list((self.c.root / "data/logs/purge").iterdir())), 1)
+
+    def test_prepared_copies_of_student_files_go_too(self):
+        """R10: originals "and any temporary copies"; a converted copy shared with a kept file stays."""
+        sha = lambda remote: self.c.l.one("""SELECT v.content_sha256 FROM resource_versions v JOIN resources r
+            ON r.resource_id=v.resource_id WHERE r.remote_resource_id=?""", (remote,))[0]
+        student, teacher = self.c.root / "data/prepared" / sha("s1"), self.c.root / "data/prepared" / sha("dup")
+        for folder in (student, teacher):
+            (folder / "members").mkdir(parents=True); (folder / "members/a.pdf").write_bytes(b"x"); (folder / "manifest.json").write_text("{}")
+        r = apply_purge(self.c.l, self.paths, plan_purge(self.c.l, self.paths, self.c.drive, "studio"))
+        self.assertEqual(r["prepared_copies"], 1)
+        self.assertFalse(student.exists()); self.assertTrue(teacher.exists())
 
     def test_running_again_is_safe(self):
         apply_purge(self.c.l, self.paths, plan_purge(self.c.l, self.paths, self.c.drive, "studio"))

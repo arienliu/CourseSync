@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -14,6 +15,9 @@ from .storage import MAX_FILE,MIN_FREE,preflight
 GOOGLE_HOSTS={"www.googleapis.com","drive.google.com","drive.usercontent.google.com","docs.google.com"}
 SCHOOL_HOSTS={"didattica.polito.it","file.didattica.polito.it"}
 CUT_OFF={"network_unavailable","incomplete_download","download_size_mismatch"}   # transfers that stopped short (D69)
+# A connection dropped while sending or reading is not wrapped by urllib (review 2026-12-05: RemoteDisconnected
+# escaped and failed a whole Drive check, or became a storage error that is never retried).
+DROPPED=(TimeoutError,ConnectionError,http.client.HTTPException,ssl.SSLError)
 # An allowed host may hand downloads to servers with changing names. Only these exact shapes are accepted:
 # docs.google.com sends Docs/Sheets/Slides exports to e.g. doc-08-cc-docstext.googleusercontent.com (seen 2026-10-20).
 HOST_PATTERNS={"docs.google.com":re.compile(r"doc-[0-9a-z]{2}-[0-9a-z]{2}-(docstext|sheets|slides)\.googleusercontent\.com")}
@@ -44,13 +48,14 @@ class Transport:
         request=urllib.request.Request(url,method=method,headers={"User-Agent":"CourseSync/0.2 local-personal-study",**(headers or {})})
         try:return self.opener.open(request,timeout=60)
         except urllib.error.HTTPError as error:raise Rejected("http_"+str(error.code)) from None
-        except (urllib.error.URLError,TimeoutError):raise Rejected("network_unavailable") from None
+        except (urllib.error.URLError,OSError,http.client.HTTPException):raise Rejected("network_unavailable") from None
 
     def body(self,url,maximum=16*1024**2,headers=None):
         with self.open(url,headers=headers) as response:
             declared=response.headers.get("Content-Length")
             if declared and int(declared)>maximum:raise Rejected("response_size_limit")
-            data=response.read(maximum+1)
+            try:data=response.read(maximum+1)
+            except DROPPED:raise Rejected("network_unavailable") from None
             if len(data)>maximum:raise Rejected("response_size_limit")
             return data
 
@@ -90,7 +95,7 @@ class Transport:
                             if count+len(block)>MAX_FILE:raise Rejected("file_limit")
                             if shutil.disk_usage(destination.parent).free-2*len(block)<MIN_FREE+count:raise Rejected("disk_limit")
                             output.write(block);count+=len(block)
-                    except (TimeoutError,ConnectionError,http.client.IncompleteRead):
+                    except DROPPED:
                         raise Rejected("network_unavailable") from None   # cut off mid-transfer: temporary (D69)
                     output.flush();os.fsync(output.fileno())
             if expected_size is not None and count!=expected_size:raise Rejected("download_size_mismatch")

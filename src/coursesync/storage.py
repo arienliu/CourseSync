@@ -29,6 +29,22 @@ def preflight(size, free, copies=2):
         raise Rejected("disk_limit")
 
 
+CONTROL = set(range(32)) - {9, 10, 12, 13}   # bytes no text file holds (tab, line feed, form feed, return are fine)
+
+
+def is_text(data):
+    """UTF-8, UTF-16 with its byte-order mark, or the older Windows encoding (cp1252) that AutoCAD's DXF and Notepad's
+    'ANSI' still write (review 2026-12-05: such a file was refused, so the course file never arrived)."""
+    for encoding in ("utf-8-sig", "utf-16") if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig", "cp1252"):
+        try:
+            decoded = data.decode(encoding)
+        except UnicodeError:
+            continue
+        if not any(ord(ch) in CONTROL for ch in decoded):
+            return True
+    return False
+
+
 def validate_file(path, expected_size=None, expected_sha256=None):
     size = path.stat().st_size
     preflight(size, shutil.disk_usage(path.parent).free, copies=0)
@@ -81,10 +97,8 @@ def validate_file(path, expected_size=None, expected_sha256=None):
             raise Rejected("invalid_webloc_url")
         media, extension = "application/x-plist", ".webloc"
     elif suffix in (".txt", ".md", ".json", ".qml", ".qgs", ".prj", ".tfw", ".dxf"):
-        try:
-            data.decode("utf-8-sig")
-        except UnicodeError:
-            raise Rejected("invalid_text_encoding") from None
+        if not (suffix == ".dxf" and data.startswith(b"AutoCAD Binary DXF")) and not is_text(data):
+            raise Rejected("invalid_text_encoding")
         media, extension = "text/plain", suffix
     else:
         # Unsupported formats remain read/pending; no claim of full parser support.

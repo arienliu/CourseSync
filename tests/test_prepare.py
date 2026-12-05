@@ -223,10 +223,15 @@ class PrepareCase(unittest.TestCase):
             def __init__(self, args, **kw): calls.append(args); Path(args[-2], Path(args[-1]).stem + ".pdf").write_bytes(fixtures.PDF)
             def wait(self, timeout=None): return 0
         src = self.root / "deck.pptx"; src.write_bytes(slides())
-        with patch.object(prep.tools, "require", return_value="soffice"), patch.object(prep.subprocess, "Popen", Proc):
+        with patch.object(prep.tools, "require", return_value="soffice"), patch.object(prep.subprocess, "Popen", Proc), \
+                patch.object(prep, "LO_PROFILE", self.root / "lo-profile"):
             prep.libreoffice(src, self.root)
             prep.libreoffice(self.root / "deck.docx", self.root) if (self.root / "deck.docx").write_bytes(b"x") else None
         self.assertIn(prep.IMPRESS_PDF, calls[0])
+        settings = (self.root / "lo-profile/user/registrymodifications.xcu").read_text(encoding="utf-8")
+        self.assertIn('oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value>', settings)   # no macros, ever
+        prep.harden_profile(self.root / "lo-profile")
+        self.assertEqual((self.root / "lo-profile/user/registrymodifications.xcu").read_text(encoding="utf-8"), settings)   # once
         self.assertIn("pdf", calls[1]); self.assertNotIn(prep.IMPRESS_PDF, calls[1])
 
     def test_changed_original_is_refused(self):

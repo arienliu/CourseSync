@@ -4,6 +4,7 @@ import stat
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -86,6 +87,36 @@ class RunCase(unittest.TestCase):
         runs.run_end(self.root, "partial", pages=self.q.fake_pages, clock=self.clock)
         log = (self.wiki / "log.md").read_text(encoding="utf-8")
         self.assertEqual(log.count("## "), 2); self.assertIn("(partial)\n- Notes added: 0\n", log)
+
+    def test_an_unreadable_marker_is_a_stopped_run(self):
+        """Review 2026-12-05: a power cut while writing active.json blocked run-start and run-end until fixed by hand."""
+        (self.root / "data/runs").mkdir(parents=True, exist_ok=True)
+        (self.root / "data/runs/active.json").write_bytes(b"")
+        with self.assertRaises(Rejected) as e:
+            runs.run_end(self.root, "completed", pages=self.q.fake_pages)
+        self.assertEqual(e.exception.code, "no_active_run")
+        r = runs.run_start(self.root, clock=self.clock)
+        self.assertEqual(r["abandoned"]["run_id"], "RUN-unreadable")
+        self.assertEqual(json.loads((self.root / "data/runs/active.json").read_text(encoding="utf-8"))["run_id"], r["run"]["run_id"])
+        self.assertEqual(list((self.root / "data/runs").glob("*.part")), [])
+
+    def test_run_end_again_after_a_failed_commit_logs_once(self):
+        first = runs.run_start(self.root, clock=self.clock)["run"]
+        with unittest.mock.patch.object(runs, "wiki_commit", side_effect=Rejected("wiki_git_failed", "index.lock")):
+            with self.assertRaises(Rejected):
+                runs.run_end(self.root, "completed", pages=self.q.fake_pages, clock=self.clock)
+        runs.run_end(self.root, "completed", pages=self.q.fake_pages, clock=self.clock)
+        log = (self.wiki / "log.md").read_text(encoding="utf-8")
+        self.assertEqual(log.count(f"run {first['run_id']} ("), 1)
+
+    def test_wiki_git_runs_no_hooks(self):
+        """Review 2026-12-05: text from course files lives in the wiki; a hook in its repository must never run."""
+        runs.wiki_commit(self.root, "First") if self.q.write_note("brief", note(sha=self.q.sha["brief"]), "aud") else None
+        hook = self.wiki / ".git/hooks/pre-commit"; hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text("#!/bin/sh\necho ran > \"$GIT_DIR/../hook-ran.txt\"\nexit 1\n", encoding="utf-8"); hook.chmod(0o755)
+        self.q.write_note("l1", note(sha=self.q.sha["l1"], course="statistics"), "statistics")
+        self.assertTrue(runs.wiki_commit(self.root, "Second")["committed"])   # a hook that fails would have stopped it
+        self.assertFalse((self.wiki / "hook-ran.txt").exists())
 
     def test_run_end_needs_an_active_run(self):
         with self.assertRaises(Rejected) as e:

@@ -15,6 +15,12 @@ class Ledger:
         if not exists and not initialize:
             raise Rejected("ledger_not_initialized")
         if not exists:
+            # Collected files without their database (deleted, moved, quarantined by an antivirus): a fresh empty
+            # ledger would download everything again as new and cut the history off. Restore it instead (review
+            # 2026-12-05; `restore` from a backup, GETTING_STARTED §11).
+            originals = self.paths.inside("data/originals")
+            if originals.is_dir() and any(originals.iterdir()):
+                raise Rejected("ledger_missing_with_existing_data")
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, isolation_level=None, timeout=2)
         self.db.row_factory = sqlite3.Row

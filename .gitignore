@@ -25,6 +25,10 @@ __pycache__/
 *.sqlite3-wal
 *.part
 *.crdownload
+# Logs written next to the project by other programs (e.g. an AutoCAD plot.log with private paths)
+*.log
+# Claude Code's own per-computer settings (the shared ones are .claude/settings.json)
+.claude/settings.local.json
 
 # OS metadata
 .DS_Store

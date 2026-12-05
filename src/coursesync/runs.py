@@ -11,11 +11,14 @@ import os
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from .common import Paths, Rejected, now, uid, timestamp
+from .common import Paths, Rejected, now, uid, timestamp, text
 
 STALE = timedelta(hours=12)   # an active run older than this was stopped without run-end
 AUTHOR = ["-c", "user.name=CourseSync", "-c", "user.email=coursesync@localhost", "-c", "core.autocrlf=false",
-          "-c", "core.quotepath=false", "-c", "commit.gpgsign=false"]
+          "-c", "core.quotepath=false", "-c", "commit.gpgsign=false",
+          # Review 2026-12-05: the wiki holds text written from course files, so no program its repository could name
+          # ever runs: no hooks (a folder that does not exist) and no file-system monitor.
+          "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false"]
 
 
 # ---------- the wiki's own Git repository (never pushed) ----------
@@ -103,10 +106,26 @@ def runs_folder(paths):
     return folder
 
 
-def write_json(path, data):
-    temp = path.with_name(path.name + ".part")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    temp.replace(path)
+def write_json(path, data, new=False):
+    """Write in one step, on disk before it counts (review 2026-12-05: a power cut could leave an empty marker).
+    `new`: the file must not exist yet, so two runs starting at the same moment never both win."""
+    temp = path.with_name(path.name + "." + uid("T") + ".part")
+    with temp.open("w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n"); f.flush(); os.fsync(f.fileno())
+    try:
+        if new:
+            try:
+                os.link(temp, path)
+            except FileExistsError:
+                raise Rejected("run_already_active", "another run started at the same moment") from None
+            except OSError:   # a drive without hard links (exFAT): the plain way
+                if path.exists():
+                    raise Rejected("run_already_active", "another run started at the same moment") from None
+                temp.replace(path)
+        else:
+            temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def finished_runs(folder):
@@ -119,9 +138,21 @@ def finished_runs(folder):
     return sorted(out, key=lambda r: r["started_at"])
 
 
+UNREADABLE = "2000-01-01T00:00:00.000Z"
+
+
 def active_run(paths):
+    """The active run, or None. A marker that can't be read (a power cut while writing) counts as a stopped run, so
+    the next run-start replaces it instead of failing until someone deletes it by hand."""
     p = runs_folder(paths) / "active.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+    if not p.is_file():
+        return None
+    try:
+        run = json.loads(p.read_text(encoding="utf-8"))
+        timestamp(run["started_at"]); text(run["run_id"])
+        return run
+    except (OSError, ValueError, KeyError, TypeError, Rejected):
+        return {"run_id": "RUN-unreadable", "started_at": UNREADABLE, "state": "active", "unreadable": True}
 
 
 def run_start(root, take_over=False, clock=now):
@@ -145,7 +176,7 @@ def run_start(root, take_over=False, clock=now):
     run = {"run_id": uid("RUN"), "started_at": at, "window_from": window_from,
            "since": (done[-1].get("ended_at") or done[-1]["started_at"]) if done else None,
            "previous_report": done[-1].get("report") if done else None, "state": "active"}
-    write_json(folder / "active.json", run)
+    write_json(folder / "active.json", run, new=current is None)
     return {"run": run, "abandoned": abandoned}
 
 
@@ -157,8 +188,8 @@ def run_end(root, state, report=None, pages=None, clock=now):
     paths = Paths(root)
     folder = runs_folder(paths)
     run = active_run(paths)
-    if run is None:
-        raise Rejected("no_active_run")
+    if run is None or run.get("unreadable"):
+        raise Rejected("no_active_run")   # an unreadable marker: run-start replaces it
     if report and not paths.inside(report).is_file():
         raise Rejected("report_not_found", report)
     check = wiki_check(root, pages=pages)
@@ -166,7 +197,9 @@ def run_end(root, state, report=None, pages=None, clock=now):
     changes = pending_changes(wiki)
     run = {**run, "state": state, "ended_at": clock(), "report": report,
            "wiki_ok": check["ok"], "notes_added": sum(1 for s, p in changes if "/files/" in p and s == "A")}
-    append_log(wiki, log_entry(run, changes, check, report))
+    log = wiki / "log.md"
+    if not (log.is_file() and f"— run {run['run_id']} (" in log.read_text(encoding="utf-8")):
+        append_log(wiki, log_entry(run, changes, check, report))   # run-end again after a failed commit: still one entry
     committed = wiki_commit(root, f"Run {run['run_id']} ({state})")
     run["wiki_commit"] = committed.get("commit")
     write_json(folder / f"{run['run_id']}.json", run)
