@@ -178,12 +178,56 @@ class PrepareCase(unittest.TestCase):
         self.assertEqual(len(form["members"]), 4)
         self.assertTrue((self.root / got["nested.zip/map.pdf"]["open"]).is_file())
 
-    def test_unsafe_zip_is_a_problem(self):
-        item = self.original(package({"../evil.pdf": fixtures.PDF}), ".zip", "bad.zip", "zip")
+    def test_an_unsafe_member_name_is_that_members_problem(self):
+        """Review 2026-12-05: one odd name used to refuse the whole ZIP; the other files are read now."""
+        item = self.original(package({"../evil.pdf": fixtures.PDF, "good.pdf": fixtures.PDF + b" ",
+                                      "__MACOSX/._good.pdf": b"mac details", "._x.pdf": b"mac details"}), ".zip", "bad.zip", "zip")
         m = prep.prepare_one(self.paths, item, fake_convert)
-        self.assertEqual(m["problem"], "could not prepare: unsafe_path")
+        self.assertIsNone(m["problem"])
+        got = {x["path"]: x for x in m["members"]}
+        self.assertEqual(sorted(got), ["../evil.pdf", "good.pdf"])   # the Mac's hidden detail files are skipped
+        self.assertEqual(got["../evil.pdf"]["problem"], "unsafe or repeated name inside the ZIP")
+        self.assertIsNone(got["../evil.pdf"]["sha256"])
         self.assertFalse((self.root / "data/evil.pdf").exists())
-        self.assertEqual(prep.prepared(self.paths, item["sha256"], "zip"), {"problem": m["problem"]})
+
+    def test_a_zip_of_thousands_of_files_is_capped(self):
+        files = {f"q{n}.txt": f"answer {n}".encode() for n in range(12)}
+        item = self.original(package(files), ".zip", "many.zip", "zip")
+        old = prep.MAX_MEMBERS; prep.MAX_MEMBERS = 5
+        try: m = prep.prepare_one(self.paths, item, fake_convert)
+        finally: prep.MAX_MEMBERS = old
+        ready = [x for x in m["members"] if x["sha256"]]
+        self.assertEqual(len(ready), 5)
+        self.assertIn("the other 7 are not prepared", m["members"][-1]["problem"])
+
+    def test_a_damaged_zip_member_is_this_files_problem(self):
+        data = bytearray(package({"a.pdf": fixtures.PDF * 50}))
+        for magic, at in ((b"PK\x03\x04", 8), (b"PK\x01\x02", 10)):   # say "Deflate64" (method 9): NotImplementedError
+            i = data.index(magic); data[i + at:i + at + 2] = (9).to_bytes(2, "little")
+        item = self.original(bytes(data), ".zip", "damaged.zip", "zip")
+        m = prep.prepare_one(self.paths, item, fake_convert)
+        self.assertTrue(m["problem"].startswith("could not prepare: "), m["problem"])
+
+    def test_a_workbook_that_makes_too_much_text_is_refused(self):
+        item = self.original(workbook(), ".xlsx", "book.xlsx", "excel")
+        old = prep.MAX_TEXT; prep.MAX_TEXT = 5
+        try: m = prep.prepare_one(self.paths, item, fake_convert)
+        finally: prep.MAX_TEXT = old
+        self.assertEqual(m["problem"], "could not prepare: prepared_text_too_large")
+
+    def test_slides_are_converted_with_their_hidden_slides(self):
+        from unittest.mock import patch
+        calls = []
+        class Proc:
+            pid = 1
+            def __init__(self, args, **kw): calls.append(args); Path(args[-2], Path(args[-1]).stem + ".pdf").write_bytes(fixtures.PDF)
+            def wait(self, timeout=None): return 0
+        src = self.root / "deck.pptx"; src.write_bytes(slides())
+        with patch.object(prep.tools, "require", return_value="soffice"), patch.object(prep.subprocess, "Popen", Proc):
+            prep.libreoffice(src, self.root)
+            prep.libreoffice(self.root / "deck.docx", self.root) if (self.root / "deck.docx").write_bytes(b"x") else None
+        self.assertIn(prep.IMPRESS_PDF, calls[0])
+        self.assertIn("pdf", calls[1]); self.assertNotIn(prep.IMPRESS_PDF, calls[1])
 
     def test_changed_original_is_refused(self):
         item = self.original(workbook(), ".xlsx", "book.xlsx", "excel")

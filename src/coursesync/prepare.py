@@ -21,15 +21,19 @@ import json
 import os
 import re
 import shutil
+import posixpath
+import signal
 import subprocess
 import zipfile
+import zlib
+from urllib.parse import unquote
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
 from .common import Rejected, encoded, member_paths, now, uid
 from .storage import MAX_FILE, MAX_GENERATED, policy_for
 from . import tools
-from .system import app_data
+from .system import WINDOWS, app_data
 
 MANIFEST = "manifest.json"
 LO_PROFILE = (app_data() or Path.home()) / "CourseSync" / "libreoffice-profile"   # system.py: Windows as before
@@ -37,6 +41,11 @@ NEEDS_PREPARE = ("word", "powerpoint", "excel", "zip", "epub", "illustrator", "l
 PAGE_PIXELS = 2000   # long side of a page picture in a smaller copy of a large PDF
 PART_CHARS = 3000   # an EPUB has no fixed pages: about one printed page of text per part
 MAX_XML = 100 * 1024**2
+MAX_TEXT = 200 * 1024**2   # the most text one sheets.md or book.md may hold (review 2026-12-05: a 10 KB workbook made 200 MB)
+MAX_MEMBERS = 300          # readable members prepared from one ZIP; the rest are listed as one problem
+PRESENTATION = (".ppt", ".pptx", ".pps", ".ppsx", ".odp")
+# Hidden slides are exported too, so the reader sees every slide and PDF page N is slide N (review 2026-12-05).
+IMPRESS_PDF = 'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
       "pr": "http://schemas.openxmlformats.org/package/2006/relationships",
@@ -159,15 +168,40 @@ def pictures_pdf(pictures, out):
 
 # ---------- converters ----------
 
-def libreoffice(source, outdir, target="pdf"):
-    """Convert one file with LibreOffice, headless, with CourseSync's own profile. Returns the new file."""
-    LO_PROFILE.mkdir(parents=True, exist_ok=True)
-    args = [tools.require("soffice"), "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
-            "-env:UserInstallation=" + LO_PROFILE.as_uri(), "--convert-to", target, "--outdir", str(outdir), str(source)]
+def stop_tree(proc):
+    """Stop a program and the programs it started (soffice.com starts soffice.bin, which outlives a plain kill and
+    keeps CourseSync's LibreOffice profile busy)."""
     try:
-        subprocess.run(args, capture_output=True, timeout=300)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        if WINDOWS:
+            taskkill = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "taskkill.exe"
+            subprocess.run([str(taskkill), "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    proc.kill()
+    try: proc.wait(timeout=60)
+    except subprocess.TimeoutExpired: pass
+
+
+def libreoffice(source, outdir, target="pdf"):
+    """Convert one file with LibreOffice, headless, with CourseSync's own profile. Returns the new file.
+    Its output is not read: with a pipe, Windows waited for soffice.bin to close it, so the 300 s limit never
+    stopped a hung conversion (review 2026-12-05); now the whole program tree is stopped at the limit."""
+    LO_PROFILE.mkdir(parents=True, exist_ok=True)
+    convert_to = IMPRESS_PDF if target == "pdf" and Path(source).suffix.lower() in PRESENTATION else target
+    args = [tools.require("soffice"), "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
+            "-env:UserInstallation=" + LO_PROFILE.as_uri(), "--convert-to", convert_to, "--outdir", str(outdir), str(source)]
+    try:
+        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=not WINDOWS)
+    except OSError as e:
         raise Rejected("libreoffice_failed", type(e).__name__) from None
+    try:
+        proc.wait(timeout=300)
+    except subprocess.TimeoutExpired:
+        stop_tree(proc)
+        raise Rejected("libreoffice_failed", "TimeoutExpired") from None
     result = Path(outdir) / (Path(source).stem + "." + target)
     if not result.is_file() or result.stat().st_size == 0:
         raise Rejected("libreoffice_failed", "no output")
@@ -243,6 +277,7 @@ def excel_tables(path, name):
         book = xml(z, "xl/workbook.xml")
         targets = rels(z, "xl/workbook.xml")
         sheets, empty = [], []
+        budget = [MAX_TEXT]
         for s in book.findall("m:sheets/m:sheet", NS):
             target = targets.get(s.get("{%s}id" % NS["r"]), ("", ""))[0]
             if target not in names:
@@ -265,6 +300,9 @@ def excel_tables(path, name):
                 if f is not None and f.text:
                     value = (value + " " if value else "") + "(=" + f.text + ")"
                 if value.strip():
+                    budget[0] -= len(value)
+                    if budget[0] < 0:
+                        raise Rejected("prepared_text_too_large")   # e.g. one long text repeated in every cell
                     ref = c.get("r")
                     cells[(int(re.search(r"\d+", ref).group(0)), column_index(ref))] = cell_text(value)
             title = s.get("name") + (" (hidden)" if s.get("state") in ("hidden", "veryHidden") else "")
@@ -313,7 +351,7 @@ def powerpoint_notes(path, name):
         return None, hidden
     out = [f"# {name} — speaker notes", "", "Prepared by CourseSync. Slide numbers are PowerPoint's."]
     if hidden:
-        out.append("Hidden slides (left out of document.pdf, so later PDF pages shift): " + ", ".join(map(str, hidden)) + ".")
+        out.append("Hidden slides (in document.pdf too, so PDF page N is slide N; hidden when the teacher shows the deck): " + ", ".join(map(str, hidden)) + ".")
     for n, text in notes:
         out += ["", f"## Slide {n}", *text]
     return "\n".join(out) + "\n", hidden
@@ -403,25 +441,33 @@ def epub_text(path, name):
         opf = xml(z, rootfile)
         base = rootfile.rsplit("/", 1)[0] + "/" if "/" in rootfile else ""
         items = {i.get("id"): (i.get("href"), i.get("media-type", "")) for i in opf.iter() if i.tag.endswith("}item")}
-        spine = [r.get("idref") for r in opf.iter() if r.tag.endswith("}itemref") and r.get("linear", "yes") != "no"]
+        refs = [r for r in opf.iter() if r.tag.endswith("}itemref")]
+        # Reading order, then the parts outside it (linear="no": notes, answers), each once (review 2026-12-05: a
+        # part listed 50 times made 50 copies, and non-linear parts were never read).
+        spine = list(dict.fromkeys([r.get("idref") for r in refs if r.get("linear", "yes") != "no"]
+                                   + [r.get("idref") for r in refs if r.get("linear", "yes") == "no"]))
         encrypted = set()
         if "META-INF/encryption.xml" in names:
             encrypted = {c.get("URI") for c in xml(z, "META-INF/encryption.xml").iter() if c.tag.endswith("}CipherReference")}
         title = next((t.text for t in opf.iter() if t.tag.endswith("}title") and t.text), None)
-        paragraphs, chapters = [], 0
+        paragraphs, chapters, size = [], 0, 0
         for idref in spine:
             href, kind = items.get(idref, (None, ""))
             if not href or "html" not in kind:
                 continue
-            part = base + href.split("#")[0]
-            if part in encrypted or href in encrypted:
+            # A link is relative to the package file and may be %-encoded ("../Text/ch%202.xhtml").
+            part = posixpath.normpath(base + unquote(href.split("#")[0]))
+            if part in encrypted or href in encrypted or unquote(href) in encrypted:
                 raise Rejected("epub_drm_protected")   # copy-protected text cannot be read; never worked around
             if part not in names:
-                continue
+                raise Rejected("epub_part_missing", part)   # a chapter that cannot be found is never silently left out
             info = z.getinfo(part)
             if info.file_size > MAX_XML:
                 raise Rejected("epub_part_too_large", part)
             found = chapter_paragraphs(z.read(part))
+            size += sum(len(x) for x in found)
+            if size > MAX_TEXT:
+                raise Rejected("prepared_text_too_large")
             if found:
                 chapters += 1; paragraphs += found
         pictures = any(n.lower().endswith((".jpg", ".jpeg", ".png", ".gif", ".svg")) for n in names)
@@ -451,16 +497,29 @@ def unpack(zpath, work, rel, prefix="", depth=0, budget=None):
     from .reading import file_format, DIRECT
     budget = budget if budget is not None else [MAX_GENERATED]
     members = []
+    from .reading import READER_MAX
     with zipfile.ZipFile(zpath) as z:
         infos = [i for i in z.infolist() if not i.is_dir()]
-        member_paths([i.filename for i in infos])   # refuses absolute, '..' and other unsafe names
+        seen, ready, over = set(), 0, 0
         for i in infos:
             name = prefix + i.filename
+            parts = i.filename.replace("\\", "/").split("/")
+            if parts[0] == "__MACOSX" or parts[-1].startswith("._"):
+                continue   # a Mac's hidden copy of the file's details, not course material
             fmt = file_format(i.filename, None)
             if policy_for(i.filename) == "save_only" or fmt == "unsupported":
                 continue   # not readable: saved inside the ZIP, never read (SOURCES.md §6)
             entry = {"path": name, "format": fmt, "sha256": None, "size": i.file_size}
-            if i.flag_bits & 1:
+            try:   # an odd name ("Icon\r", "Q?.pdf") is this member's problem, not the whole ZIP's (review 2026-12-05)
+                key = member_paths([i.filename])[0].casefold()   # refuses absolute, '..' and other unsafe names
+                unsafe = key in seen; seen.add(key)
+            except Rejected:
+                unsafe = True
+            if ready >= MAX_MEMBERS and not unsafe:
+                over += 1; continue
+            if unsafe:
+                entry["problem"] = "unsafe or repeated name inside the ZIP"
+            elif i.flag_bits & 1:
                 entry["problem"] = "password-protected member"
             elif i.file_size > MAX_FILE or i.file_size > budget[0]:
                 entry["problem"] = "member too large"
@@ -468,8 +527,11 @@ def unpack(zpath, work, rel, prefix="", depth=0, budget=None):
                 entry["problem"] = "ZIP nested too deep"
             elif fmt not in DIRECT and fmt != "zip":
                 entry["problem"] = f"{fmt} file inside a ZIP is not prepared yet"
+            elif fmt == "pdf" and i.file_size > READER_MAX:
+                entry["problem"] = "PDF over 100 MB inside a ZIP"
             if "problem" in entry:
                 members.append(entry); continue
+            ready += 1
             budget[0] -= i.file_size
             temp = work / ("part-" + uid("M"))
             with z.open(i) as src, temp.open("wb") as dst:
@@ -485,6 +547,9 @@ def unpack(zpath, work, rel, prefix="", depth=0, budget=None):
             if final.exists(): temp.unlink()
             else: temp.rename(final)
             members.append({**entry, "sha256": digest, "open": rel + "/members/" + final.name})
+    if over:   # a ZIP of thousands of small files must not become thousands of reading jobs
+        members.append({"path": prefix + f"({over} more files)", "format": "zip", "sha256": None, "size": 0,
+                        "problem": f"more than {MAX_MEMBERS} readable files in one ZIP: the other {over} are not prepared"})
     return members
 
 
@@ -544,7 +609,7 @@ def prepare_one(paths, item, convert=libreoffice, render=pdftoppm):
                     manifest["tool"] = "LibreOffice -> pdf"
                     convert(copy, work, "pdf").rename(work / "document.pdf"); manifest["open"] = rel + "/document.pdf"
                     extra = None
-                    if suffix == ".pptx":
+                    if suffix in (".pptx", ".ppsx"):
                         extra, manifest["hidden_slides"] = powerpoint_notes(copy, name)
                     elif suffix == ".docx":
                         extra = word_comments(copy, name)
@@ -552,7 +617,10 @@ def prepare_one(paths, item, convert=libreoffice, render=pdftoppm):
                         (work / "notes.md").write_text(extra, encoding="utf-8"); manifest["extra"] = rel + "/notes.md"
                 for p in work.glob("input*"):
                     p.unlink()   # the copy of the original is not kept
-        except (Rejected, zipfile.BadZipFile, ElementTree.ParseError, KeyError, ValueError, IndexError, TypeError, AttributeError) as e:
+        # zlib.error, EOFError, NotImplementedError (e.g. Deflate64), RuntimeError (encrypted): a damaged or unusual
+        # file is that file's problem, never a crash of the whole command (review 2026-12-05).
+        except (Rejected, zipfile.BadZipFile, ElementTree.ParseError, KeyError, ValueError, IndexError, TypeError, AttributeError,
+                zlib.error, EOFError, NotImplementedError, RuntimeError) as e:
             if isinstance(e, Rejected) and e.code == "tool_missing":
                 raise   # a missing LibreOffice/Poppler is the computer's problem: never recorded as this file's
             code = e.code + (": " + e.detail if getattr(e, "detail", "") else "") if isinstance(e, Rejected) else type(e).__name__

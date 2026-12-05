@@ -28,6 +28,13 @@ class ComingUpCase(unittest.TestCase):
                          [("UP-4", "2026-10-26", False), ("UP-1", "2026-10-27", True), ("UP-6", "2026-10-28", True), ("UP-6", "2026-10-30", True)])
 
 
+    def test_a_january_day_in_december_is_next_year(self):
+        """Review 2026-12-05: "5 Jan (year not stated)" seen on 25 Dec was guessed as last January and dropped."""
+        rows = {"up": [row("UP-1", ["5 Jan (year not stated)"], "unclear"), row("UP-2", ["2026-12-25 08:00"], "passed · changed")]}
+        out = report.coming_up(rows, date(2026, 12, 25))
+        self.assertEqual([(x["id"], x["date"]) for x in out], [("UP-1", "2027-01-05")])
+
+
 class ReportStatusCase(unittest.TestCase):
     def setUp(self):
         self.q = test_reading.QueueCase("runTest"); self.q.setUp(); self.c = self.q.c

@@ -241,6 +241,10 @@ class PopplerCase(unittest.TestCase):
         self.assertTrue(self.prints.same("a", "b"))        # the same notes (spaces aside)
         other.write_text("Slide 1: remember the 18/10 deadline", encoding="utf-8")
         self.assertFalse(self.prints.same("a", "b"))
+        # The title line names the file: the same notes under two file names are still the same (review 2026-12-05).
+        notes.write_text("# Lecture 3.pptx — speaker notes\nSlide 1: remember the 18/10 deadline", encoding="utf-8")
+        other.write_text("# Lecture 3 (copy).pptx — speaker notes\nSlide 1: remember the 18/10 deadline", encoding="utf-8")
+        self.assertTrue(self.prints.same("a", "b"))
 
     def test_prints_are_made_again_when_the_pdf_changes(self):
         self.prints.text("a")

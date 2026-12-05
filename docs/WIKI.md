@@ -12,11 +12,11 @@ This file is the **schema** of the wiki (in LLM-wiki terms): the rules every Cla
 | --- | --- | --- |
 | PDF | each page | Opened directly (text + picture of each page, up to 20 pages per look) |
 | Image (PNG, JPG…) | the image | Opened directly |
-| Word / PowerPoint | each page / slide | `prepare` converts it to PDF with LibreOffice; speaker notes and comments extracted as text |
-| Excel / Google Sheets | each non-empty sheet | `prepare` writes each sheet as a text table (cell ranges kept) |
+| Word / PowerPoint | each page / slide | `prepare` converts it to PDF with LibreOffice, hidden slides included (so PDF page N is slide N; review 2026-12-05); speaker notes and comments extracted as text (`.pptx`/`.docx` only) |
+| Excel / Google Sheets | each non-empty sheet | `prepare` writes each sheet as a text table (cell ranges kept); a workbook whose text would pass 200 MB is a problem (`prepared_text_too_large`) |
 | Google Docs / Slides | each page / slide | Exported as PDF |
-| ZIP | each readable member | Each member handled as its own file |
-| EPUB e-book | each part of about 3,000 characters (one printed page) | `prepare` writes `book.md`: the chapters in reading order, parts `## p. N`, chapter titles as `###`, the printed book's pages as `[book p. N]` where the EPUB marks them; a copy-protected EPUB is a problem, never read (2026-11-05) |
+| ZIP | each readable member | Each member handled as its own file. A member with an unsafe or repeated name, a PDF over 100 MB, or members past the first 300 readable ones are listed as problems, each on its own; the Mac's hidden `__MACOSX`/`._` files are skipped (review 2026-12-05) |
+| EPUB e-book | each part of about 3,000 characters (one printed page) | `prepare` writes `book.md`: the chapters in reading order, parts `## p. N`, chapter titles as `###`, the printed book's pages as `[book p. N]` where the EPUB marks them; a copy-protected EPUB is a problem, never read (2026-11-05); parts outside the reading order (`linear="no"`) follow it, each part once, and a part that cannot be found is a problem, never left out (2026-12-05) |
 | Illustrator (`.ai`) | each page | `prepare` makes a verified `.pdf` copy when the file is PDF-compatible (almost all are); otherwise "could not read" (D63) |
 | PDF over 100 MB | each page | Too big for the reader: `prepare` writes a smaller `document.pdf` with each page as a picture (long side 2000 px), same pages (D63) |
 | File with no known name ending (e.g. an e-mail attachment sent as `2026-11-09 book`) | as PDF or image | Recognised by its first bytes, only as PDF, JPEG or PNG: `prepare` makes a verified copy named `document.pdf` or `picture.jpg`/`.png`; anything else stays "unsupported format" (D83) |

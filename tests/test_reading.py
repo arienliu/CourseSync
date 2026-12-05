@@ -294,6 +294,20 @@ class QueueCase(unittest.TestCase):
         names = [i["name"] for i in items]
         self.assertIn("kept.pdf", names); self.assertNotIn("dropped.pdf", names)
 
+    def test_every_problem_member_of_a_zip_is_reported(self):
+        """Review 2026-12-05: problem members have no checksum and all shared the key None: only one was reported."""
+        db = self.c.l.db
+        rid = db.execute("SELECT resource_id FROM resources WHERE remote_resource_id='l1'").fetchone()[0]
+        db.execute("UPDATE resources SET display_name='maps.zip' WHERE resource_id=?", (rid,))
+        db.execute("UPDATE remote_observations SET display_name='maps.zip' WHERE resource_id=?", (rid,))
+        db.execute("UPDATE resource_versions SET media_type='application/zip' WHERE content_sha256=?", (self.sha["l1"],))
+        db.commit()
+        bad = lambda n: {"path": n, "sha256": None, "format": "word", "open": None, "pages": None, "problem": "word file inside a ZIP is not prepared yet"}
+        prepared = lambda paths, digest, fmt, pages=None: {"members": [bad("a.docx"), bad("b.docx")]} if fmt == "zip" else None
+        contents = reading.catalog(self.c.l, self.paths, self.fake_pages, prepared)
+        _, _, problems = reading.queue(contents, {})
+        self.assertEqual(sorted(p["source"].rsplit(" → ", 1)[1] for p in problems if " → " in p["source"]), ["a.docx", "b.docx"])
+
     def test_unopenable_pdf_is_a_problem_not_read(self):
         def broken(path): raise Rejected("could_not_open_pdf", "Syntax Error")
         contents = reading.catalog(self.c.l, self.paths, broken)

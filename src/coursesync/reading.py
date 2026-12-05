@@ -117,7 +117,10 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
         name = place["name"] or row["display_name"]
         here = {"course": course_for(row["course_id"], place["folder"], name, table), "tier": tier(place["folder"], name), "name": name,
                 "source": {"google_drive_folder": "Drive", "polito_mail": "E-mail"}.get(row["source_kind"], "School") + " · " + "/".join(x for x in (place["folder"], name) if x)}
-        item = contents.setdefault(row["sha256"], {"sha256": row["sha256"], "format": file_format(name, row["media_type"]),
+        fmt = file_format(name, row["media_type"])
+        if fmt == "unsupported" and row["path"].lower().endswith(".xlsx"):
+            fmt = "excel"   # a Google Sheets export is named "Budget" but stored as a checked .xlsx (review 2026-12-05)
+        item = contents.setdefault(row["sha256"], {"sha256": row["sha256"], "format": fmt,
                                                    "original": row["path"], "first_seen": row["recorded_at"][:10], "places": [], "old": True})
         item["first_seen"] = min(item["first_seen"], row["recorded_at"][:10])
         item["old"] = item["old"] and not row["latest"]   # old only if no file has this content as its latest version
@@ -128,6 +131,8 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
         best = item["places"][0]
         item.update(course=best["course"], tier=best["tier"], name=best["name"], source=best["source"],
                     open=item["original"], pages=None, problem=None, parent=None)
+        if digest in result:   # a ZIP member seen earlier has the same bytes: old only if old in both (review 2026-12-05)
+            item["old"] = item["old"] and result[digest].get("old", True)
         result[digest] = item
         fmt = item["format"]
         if fmt == "unsupported":
@@ -161,11 +166,14 @@ def catalog(ledger, paths, pages=pdf_pages, prepared=None, old=False):
                               "places": item["places"], "course": item["course"], "tier": item["tier"], "name": Path(m["path"]).name,
                               "source": item["source"] + " → " + m["path"], "open": m["open"], "pages": m["pages"],
                               "problem": m.get("problem"), "parent": digest, "old": item["old"]}
-                    item["members"].append(m["sha256"])
-                    if m["sha256"] in result:   # also in another ZIP: old only if old in both (an old ZIP's members are not new work)
-                        result[m["sha256"]]["old"] = result[m["sha256"]].get("old", False) and item["old"]
+                    # A member with a problem has no content checksum: each gets its own key, or all of them
+                    # would share None and only one would ever be reported (review 2026-12-05).
+                    key = m["sha256"] or f"{digest}:{m['path']}"
+                    item["members"].append(key)
+                    if key in result:   # also in another ZIP: old only if old in both (an old ZIP's members are not new work)
+                        result[key]["old"] = result[key].get("old", False) and item["old"]
                     else:
-                        result[m["sha256"]] = member
+                        result[key] = member
             else:
                 item["open"], item["pages"] = form["open"], form["pages"]
                 if form.get("extra"): item["extra"] = form["extra"]

@@ -146,13 +146,19 @@ def coming_up(rows, today, days=WINDOW):
             for value in r["due"]:
                 when, day_month = pages.due_date(value)
                 if when is not None:
-                    if today <= when.date() <= end and r["status"] != "passed":
+                    if today <= when.date() <= end and not r["status"].startswith("passed"):   # also "passed · changed"
                         out.append({"date": when.date().isoformat(), "course": course, "id": r["id"], "task": r["task"], "due": value,
                                     "status": r["status"], "year_stated": True})
                 elif day_month:
-                    try:
-                        guess = date(today.year, *day_month)
-                    except ValueError:
+                    guess = None
+                    for year in (today.year, today.year + 1):   # in December, "5 Jan" is next year's (review 2026-12-05)
+                        try:
+                            guess = date(year, *day_month)
+                        except ValueError:
+                            continue   # 29 Feb in a year without it
+                        if guess >= today:
+                            break
+                    if guess is None:
                         continue
                     if today <= guess <= end:   # only to place it in the list; the report must say "year not stated"
                         out.append({"date": guess.isoformat(), "course": course, "id": r["id"], "task": r["task"], "due": value,

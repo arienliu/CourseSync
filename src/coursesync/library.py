@@ -93,6 +93,14 @@ def unique(entries):
         if len(e["path"]) > PATH_MAX:
             room = max(12, PATH_MAX - len(str(path.parent)) - len(path.suffix) - 9)
             path = path.with_name(shorten(path.stem, room, e["path"]) + path.suffix)
+            # Deep folders with long names: shorten them too, deepest first, keeping the course folder (review 2026-12-05).
+            parts = list(path.parts)
+            for i in range(len(parts) - 2, 0, -1):
+                if len(str(PurePosixPath(*parts))) <= PATH_MAX:
+                    break
+                if len(parts[i]) > 16:
+                    parts[i] = shorten(parts[i], 9, "/".join(parts[:i + 1]))
+            path = PurePosixPath(*parts)
         candidate, n = path, 1
         while str(candidate).casefold() in seen:
             n += 1

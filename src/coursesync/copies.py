@@ -164,7 +164,12 @@ class Prints:
         extra = self.contents[digest].get("extra")
         if not extra:
             return None
-        return re.sub(r"\s+", " ", self.paths.inside(extra).read_text(encoding="utf-8")).strip()
+        # Without its first line "# <file name> — speaker notes": the same slides posted under two names are still
+        # the same (review 2026-12-05).
+        text = self.paths.inside(extra).read_text(encoding="utf-8")
+        if text.startswith("# "):
+            text = text.split("\n", 1)[1] if "\n" in text else ""
+        return re.sub(r"\s+", " ", text).strip()
 
     def same(self, a, b):
         """Every page of a and b has the same text and the same picture, and their notes.md (if any) the same text.

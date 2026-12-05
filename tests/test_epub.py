@@ -103,5 +103,34 @@ class Epub(unittest.TestCase):
         items, _, _ = reading.queue({"a" * 64: content("book.epub", 4, 150), "b" * 64: content("old brief.pdf", 1, 3)}, {})
         self.assertEqual([i["name"] for i in items], ["old brief.pdf", "book.epub"])
 
+class EpubReview(unittest.TestCase):
+    """Review 2026-12-05: links relative to the package, %-encoded names, repeated and non-linear parts."""
+    def text(self, opf_xml, parts):
+        files = {"mimetype": "application/epub+zip", "META-INF/container.xml": CONTAINER, "OEBPS/content.opf": opf_xml}
+        files.update(parts)
+        root = Path(tempfile.mkdtemp(prefix="epub-", dir=fixtures.TEST_ROOT))
+        try:
+            p = root / "b.epub"; p.write_bytes(package(files))
+            return prep.epub_text(p, "Book.epub")
+        finally:
+            shutil.rmtree(root)
+
+    def test_every_part_is_found_once(self):
+        items = ('<item id="a" href="../Text/ch%201.xhtml" media-type="application/xhtml+xml"/>'
+                 '<item id="b" href="answers.xhtml" media-type="application/xhtml+xml"/>')
+        refs = '<itemref idref="a"/><itemref idref="b" linear="no"/><itemref idref="a"/>'
+        package_xml = f'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>{items}</manifest><spine>{refs}</spine></package>'
+        text, units = self.text(package_xml, {"Text/ch 1.xhtml": chapter("One", ["Deadline is 20 Jan."]),
+                                              "OEBPS/answers.xhtml": chapter("Answers", ["Answer key."])})
+        self.assertEqual(text.count("Deadline is 20 Jan."), 1)
+        self.assertIn("Answer key.", text)
+        self.assertIn("2 chapters", text)
+
+    def test_a_missing_part_is_refused_not_skipped(self):
+        items = '<item id="a" href="gone.xhtml" media-type="application/xhtml+xml"/>'
+        package_xml = f'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>{items}</manifest><spine><itemref idref="a"/></spine></package>'
+        with self.assertRaisesRegex(prep.Rejected, "epub_part_missing"):
+            self.text(package_xml, {})
+
 
 if __name__ == "__main__": unittest.main()
