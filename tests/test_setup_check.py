@@ -114,7 +114,7 @@ class SetupCheckCase(unittest.TestCase):
         codes |= set(re.findall(r'stop_setup "([a-z_]+)"', mac))
         self.assertIn("brew_not_found", codes)
         self.assertGreaterEqual(len(codes), 20)
-        for guide in ("GETTING_STARTED.md", "GETTING_STARTED.zh-CN.md"):
+        for guide in ("GETTING_STARTED.md", "GETTING_STARTED.zh-CN.md", "GETTING_STARTED.it.md"):
             text = (root / "docs" / guide).read_text(encoding="utf-8")
             section = text[text.index("## 11."):]
             self.assertEqual(sorted(c for c in codes if f"`{c}`" not in section), [], guide)

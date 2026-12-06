@@ -1,6 +1,6 @@
 # CourseSync
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) | [Italiano](README.it.md)
 
 CourseSync keeps track of your PoliTo course material, whatever you study. Each run it:
 
@@ -163,6 +163,7 @@ my-work/history/exercise-1/
 CourseSync/
   README.md            this file
   README.zh-CN.md      the same in Simplified Chinese
+  README.it.md         the same in Italian
   CLAUDE.md            working rules for Claude
   docs/                design documents (English)
   config/              templates (*.example.json) + your sources.local.json and mail.local.json (written by school-setup; not in Git)

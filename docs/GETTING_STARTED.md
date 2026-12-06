@@ -1,6 +1,6 @@
 # Getting started
 
-English | [简体中文](GETTING_STARTED.zh-CN.md)
+English | [简体中文](GETTING_STARTED.zh-CN.md) | [Italiano](GETTING_STARTED.it.md)
 
 This guide takes you from nothing to your first CourseSync run. It is for any PoliTo student: in step 3, `school-setup` finds your own courses on the Teaching Portal. So far it has been tried only with the author's courses (Architecture, 2026/27); if something doesn't fit yours, open an issue (§10). Expect about 30–45 minutes.
 

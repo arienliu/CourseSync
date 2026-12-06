@@ -1,6 +1,6 @@
 # 入门指南
 
-[English](GETTING_STARTED.md) | 简体中文
+[English](GETTING_STARTED.md) | 简体中文 | [Italiano](GETTING_STARTED.it.md)
 
 本指南带你从零开始完成第一次 CourseSync 运行。它适用于任何都灵理工（PoliTo）学生：在第 3 步中，`school-setup` 会在教学门户上找到你自己的课程。目前它只在作者的课程上试过（建筑学，2026/27 学年）；如果有不适合你课程的地方，请提交 issue（§10）。大约需要 30–45 分钟。
 

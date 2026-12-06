@@ -1,6 +1,6 @@
 # CourseSync
 
-[English](README.md) | 简体中文
+[English](README.md) | 简体中文 | [Italiano](README.it.md)
 
 CourseSync 帮你追踪都灵理工大学（PoliTo）的课程资料，无论你学什么专业。每次运行时，它会：
 
@@ -164,6 +164,7 @@ my-work/history/exercise-1/
 CourseSync/
   README.md            英文说明
   README.zh-CN.md      本文件（中文说明）
+  README.it.md         意大利语版说明
   CLAUDE.md            Claude 的工作规则
   docs/                设计文档（英文）
   config/              模板（*.example.json）+ 你的 sources.local.json 和 mail.local.json（由 school-setup 写出；不进入 Git）
